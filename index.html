@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b1e3f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-512.png">
+<title>سجل العملاء</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--navy:#0b1e3f;--navy2:#14305f;--gold:#d4a63a;--bg:#f3f5f9;--red:#c62828;--green:#1b8a4b;--orange:#e67e00}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-weight:700;background:var(--bg);color:var(--navy);font-size:17px;padding-bottom:90px}
+header{background:var(--navy);color:var(--gold);padding:14px 16px;font-size:22px;font-weight:900;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center}
+header button{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:10px;padding:6px 12px;font:inherit;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.stat{background:#fff;border-radius:14px;padding:10px 4px;text-align:center;border-bottom:4px solid var(--gold);box-shadow:0 1px 4px #0001}
+.stat b{display:block;font-size:22px;font-weight:900}
+.stat span{font-size:13px;color:#56637d}
+.search{padding:0 12px}
+input,select{width:100%;font:inherit;font-weight:700;padding:12px;border:2px solid #cfd6e4;border-radius:12px;background:#fff;color:var(--navy)}
+input:focus,select:focus{outline:none;border-color:var(--gold)}
+.chips{display:flex;gap:8px;padding:10px 12px;overflow-x:auto}
+.chip{flex:none;padding:8px 14px;border-radius:20px;background:#fff;border:2px solid #cfd6e4;font:inherit;font-size:15px;color:var(--navy)}
+.chip.on{background:var(--navy);color:var(--gold);border-color:var(--navy)}
+.list{padding:0 12px}
+.card{background:#fff;border-radius:12px;padding:7px 10px;margin-bottom:8px;border-right:6px solid #aab;box-shadow:0 1px 4px #0001}
+.card.perm{border-right-color:var(--green)}
+.card.trial{border-right-color:var(--gold)}
+.card.soon{border-right-color:var(--orange);background:#fff6e5}
+.card.exp{border-right-color:var(--red);background:#fdecec}
+.row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.nm{font-size:14px;font-weight:900;flex:1 1 auto;min-width:0;white-space:normal;word-break:break-word;line-height:1.3}
+.ph{direction:ltr;unicode-bidi:embed;color:#4a5a78;font-size:11.5px;flex:none;white-space:nowrap}
+.dt{direction:ltr;font-size:11px;color:#56637d;flex:none;white-space:nowrap}
+.tag{font-size:10px;padding:2px 5px;border-radius:8px;color:#fff;background:var(--green);white-space:nowrap;flex:none}
+.trial .tag{background:var(--gold);color:var(--navy)}.soon .tag{background:var(--orange)}.exp .tag{background:var(--red)}
+.amt{font-size:11px;color:#2c3a58;flex:none;white-space:nowrap}
+.acts{display:flex;gap:3px;flex:none}
+.acts button,.acts a{text-align:center;text-decoration:none;padding:3px 4px;border-radius:7px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:12px;line-height:1}
+.acts .wa{border-color:var(--green);color:var(--green)}
+.acts .del{border-color:var(--red);color:var(--red)}
+.fab{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--navy);border:none;border-radius:30px;padding:14px 34px;font:inherit;font-size:20px;font-weight:900;box-shadow:0 4px 14px #0005;z-index:6}
+.empty{text-align:center;color:#7a86a0;padding:40px 10px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;z-index:10}
+.modal.show{display:flex}
+.sheet{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px}
+.sheet h3{margin:0 0 10px;font-size:20px}
+label{display:block;margin:10px 0 4px;font-size:15px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:12px;border-radius:12px;border:2px solid #cfd6e4;background:#fff;font:inherit;color:var(--navy)}
+.seg button.on{background:var(--navy);color:var(--gold);border-color:var(--navy)}
+.quick{display:flex;gap:8px;margin-top:8px}
+.quick button{flex:1;padding:8px;border-radius:10px;border:2px solid var(--gold);background:#fff;font:inherit;font-size:15px;color:var(--navy)}
+.save{width:100%;margin-top:16px;padding:14px;background:var(--navy);color:var(--gold);border:none;border-radius:14px;font:inherit;font-size:19px;font-weight:900}
+.cancel{width:100%;margin-top:8px;padding:12px;background:none;border:none;font:inherit;color:#56637d}
+.bk button{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:2px solid var(--navy);background:#fff;font:inherit;font-size:17px;color:var(--navy)}
+.ban{margin:12px 12px 0;border-radius:14px;padding:12px;background:#fff6e5;border:2px solid var(--orange);display:none}
+.ban.red{background:#fdecec;border-color:var(--red)}
+.ban .t{font-size:17px;font-weight:900}
+.ban .s{font-size:14px;margin-top:4px;color:#56637d}
+.ban button{margin-top:8px;padding:8px 14px;border-radius:10px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:14px}
+</style>
+</head>
+<body>
+<header><span>📒 سجل العملاء</span><button onclick="openBk()">نسخة احتياطية</button></header>
+<div class="ban" id="ban"></div>
+<div class="stats">
+ <div class="stat"><b id="sC">0</b><span>العملاء</span></div>
+ <div class="stat"><b id="sP">0</b><span>إجمالي المدفوع</span></div>
+ <div class="stat"><b id="sT">0</b><span>تجريبي شغال</span></div>
+</div>
+<div class="search"><input id="q" placeholder="🔍 بحث بالاسم أو الرقم" oninput="render()"></div>
+<div class="chips" id="chips"></div>
+<div class="list" id="list"></div>
+<button class="fab" onclick="openForm()">+ عميل</button>
+
+<div class="modal" id="m"><div class="sheet">
+ <h3 id="mt">عميل جديد</h3>
+ <label>الاسم</label><input id="fn">
+ <label>رقم الموبايل</label><input id="fp" type="tel" inputmode="tel" style="direction:ltr;text-align:right">
+ <label>تاريخ بداية الاشتراك</label><input id="fd" type="date" onchange="calcEnd()">
+ <label>النوع</label>
+ <div class="seg"><button id="bT" onclick="setType('trial')">تجريبي</button><button id="bP" onclick="setType('perm')">دائم</button></div>
+ <div id="endBox">
+  <label>تاريخ انتهاء التجربة</label><input id="fe" type="date">
+  <div class="quick"><button onclick="addDays(2)">٢ يوم</button><button onclick="addDays(3)">٣ أيام</button><button onclick="addDays(7)">٧ أيام</button></div>
+ </div>
+ <label>المبلغ المدفوع (جنيه)</label><input id="fa" type="number" inputmode="decimal" placeholder="0">
+ <button class="save" onclick="save()">حفظ</button>
+ <button class="cancel" onclick="closeM('m')">إلغاء</button>
+</div></div>
+
+<div class="modal" id="bk"><div class="sheet bk">
+ <h3>النسخة الاحتياطية</h3>
+ <button onclick="exportData()">⬇️ حفظ نسخة (ملف)</button>
+ <button onclick="document.getElementById('imp').click()">⬆️ استرجاع من ملف</button>
+ <input type="file" id="imp" accept=".json,application/json,text/plain" style="display:none" onchange="importData(this)">
+ <p style="font-size:14px;color:#56637d">البيانات محفوظة على موبايلك بس. خد نسخة من وقت للتاني.</p>
+ <button class="cancel" onclick="closeM('bk')">إغلاق</button>
+</div></div>
+
+<script>
+var KEY='clients_v1',D=[],filt='all',editId=null,type='trial';
+try{D=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){D=[]}
+function persist(){localStorage.setItem(KEY,JSON.stringify(D))}
+function $(i){return document.getElementById(i)}
+function iso(d){var z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)}
+function today(){return iso(new Date())}
+function dd(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)}
+function nf(n){return (+n||0).toLocaleString('ar-EG')}
+function dshort(s){var p=(s||'').split('-');return p.length==3?nf(+p[2])+'/'+nf(+p[1]):esc(s)}
+function st(c){
+ if(c.type!=='trial')return 'perm';
+ var l=dd(today(),c.end);
+ if(l<0)return 'exp'; if(l<=1)return 'soon'; return 'trial';
+}
+var NAMES={perm:'دائم',trial:'تجريبي',soon:'ينتهي قريب',exp:'منتهي'};
+var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['perm','دائم'],['exp','منتهي']];
+function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('')}
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
+function render(){
+ drawChips();banner();
+ var q=$('q').value.trim().toLowerCase(),tot=0,tr=0;
+ D.forEach(function(c){tot+=+c.amount||0;var s=st(c);if(s=='trial'||s=='soon')tr++});
+ $('sC').textContent=nf(D.length);$('sP').textContent=nf(tot);$('sT').textContent=nf(tr);
+ var L=D.filter(function(c){
+  var s=st(c);
+  if(filt=='due'&&!(s=='exp'||s=='soon'))return false;
+  if(filt=='trial'&&!(s=='trial'||s=='soon'))return false;
+  if(filt=='perm'&&s!='perm')return false;
+  if(filt=='exp'&&s!='exp')return false;
+  return !q||(c.name||'').toLowerCase().indexOf(q)>-1||(c.phone||'').indexOf(q)>-1;
+ });
+ var rank={soon:0,trial:1,exp:2,perm:3};
+ L.sort(function(a,b){var x=rank[st(a)]-rank[st(b)];return x||(b.start>a.start?1:-1)});
+ $('list').innerHTML=L.length?L.map(function(c){
+  var s=st(c);
+  var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
+  return '<div class="card '+s+'"><div class="row"><span class="nm">'+esc(c.name)+'</span>'
+  +'<span class="ph">'+esc(c.phone)+'</span>'
+  +'<span class="tag">'+NAMES[s]+'</span>'
+  +'<span class="amt">'+nf(c.amount)+' ج</span>'
+  +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
+  +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">💬</a>':'')
+  +'<button class="del" title="حذف" onclick="del(\''+c.id+'\')">🗑️</button></span></div></div>'
+ }).join(''):'<div class="empty">مفيش عملاء</div>';
+}
+function setType(t){type=t;$('bT').className=t=='trial'?'on':'';$('bP').className=t=='perm'?'on':'';$('endBox').style.display=t=='trial'?'block':'none'}
+function addDays(n){var s=$('fd').value||today();var d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);$('fe').value=iso(d)}
+function calcEnd(){if(type=='trial'&&!$('fe').value)addDays(3)}
+function openForm(id){
+ editId=id||null;var c=D.filter(function(x){return x.id==id})[0]||{};
+ $('mt').textContent=id?'تعديل عميل':'عميل جديد';
+ $('fn').value=c.name||'';$('fp').value=c.phone||'';$('fd').value=c.start||today();
+ $('fa').value=c.amount||'';setType(c.type||'trial');
+ $('fe').value=c.end||'';if(!id)addDays(3);
+ $('m').classList.add('show');
+}
+function closeM(i){$(i).classList.remove('show')}
+function save(){
+ var n=$('fn').value.trim();if(!n){alert('اكتب الاسم');return}
+ if(!$('fd').value){alert('اختار تاريخ البداية');return}
+ if(type=='trial'&&!$('fe').value){alert('اختار تاريخ الانتهاء');return}
+ var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),start:$('fd').value,type:type,end:type=='trial'?$('fe').value:'',amount:+$('fa').value||0};
+ if(editId)D=D.map(function(x){return x.id==editId?c:x});else D.push(c);
+ persist();closeM('m');render();
+}
+function del(id){if(confirm('تحذف العميل ده؟')){D=D.filter(function(x){return x.id!=id});persist();render()}}
+function openBk(){$('bk').classList.add('show')}
+function exportData(){
+ var b=new Blob([JSON.stringify({v:1,data:D})],{type:'application/json'});
+ var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='clients-backup-'+today()+'.json';
+ document.body.appendChild(a);a.click();a.remove();
+}
+function importData(el){
+ var f=el.files[0];if(!f)return;var r=new FileReader();
+ r.onload=function(){try{var j=JSON.parse(r.result);var a=j.data||j;if(!Array.isArray(a))throw 0;
+  if(confirm('هيستبدل البيانات الحالية بـ '+a.length+' عميل. تكمل؟')){D=a;persist();closeM('bk');render()}}catch(e){alert('الملف غير صالح')}el.value=''};
+ r.readAsText(f);
+}
+
+function counts(){
+ var r={exp:0,today:0,tom:0};
+ D.forEach(function(c){if(c.type!=='trial')return;var l=dd(today(),c.end);if(l<0)r.exp++;else if(l==0)r.today++;else if(l==1)r.tom++});
+ return r;
+}
+function msg(r){
+ var p=[];
+ if(r.exp)p.push(nf(r.exp)+' تجربة منتهية');
+ if(r.today)p.push(nf(r.today)+' بتنتهي النهاردة');
+ if(r.tom)p.push(nf(r.tom)+' بتنتهي بكرة');
+ return p.join(' • ');
+}
+function banner(){
+ var b=$('ban'),r=counts(),m=msg(r);
+ if(!m){b.style.display='none';return}
+ b.className='ban'+(r.exp?' red':'');b.style.display='block';
+ var h='<div class="t" onclick="filt=\'due\';render()">⏰ '+m+'</div><div class="s">اضغط لعرضهم وكلّمهم على واتساب</div>';
+ if('Notification' in window&&Notification.permission=='default')h+='<button onclick="askNotif()">🔔 فعّل إشعارات الموبايل</button>';
+ b.innerHTML=h;
+}
+function askNotif(){Notification.requestPermission().then(function(){banner();notify()})}
+function notify(){
+ if(!('Notification' in window)||Notification.permission!='granted')return;
+ var m=msg(counts());if(!m)return;
+ var k='lastNotif',t=today();if(localStorage.getItem(k)==t+m)return;
+ localStorage.setItem(k,t+m);
+ var o={body:m,icon:'icon-512.png',tag:'trial-end',dir:'rtl',lang:'ar'};
+ if('serviceWorker' in navigator&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(g){g.showNotification('سجل العملاء: تجارب محتاجة متابعة',o)}).catch(function(){try{new Notification('سجل العملاء',o)}catch(e){}});
+ else try{new Notification('سجل العملاء',o)}catch(e){}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){render();notify()}});
+setTimeout(notify,1500);
+render();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.serviceWorker.register('sw.js').catch(function(){});
+</script>
+</body>
+</html>
