@@ -82,8 +82,14 @@ label{display:block;margin:10px 0 4px;font-size:15px}
  <label>الاسم</label><input id="fn">
  <label>رقم الموبايل</label><input id="fp" type="tel" inputmode="tel" style="direction:ltr;text-align:right">
  <label>تاريخ بداية الاشتراك</label><input id="fd" type="date" onchange="calcEnd()">
- <label>النوع</label>
- <div class="seg"><button id="bT" onclick="setType('trial')">تجريبي</button><button id="bP" onclick="setType('perm')">دائم</button></div>
+ <label>مدة الاشتراك</label>
+ <select id="ft" onchange="setType(this.value)">
+  <option value="trial">تجريبي</option>
+  <option value="monthly">شهري</option>
+  <option value="yearly">سنوي</option>
+  <option value="perm">دائم</option>
+  <option value="expired">منتهي</option>
+ </select>
  <div id="endBox">
   <label>تاريخ انتهاء التجربة</label><input id="fe" type="date">
   <div class="quick"><button onclick="addDays(2)">٢ يوم</button><button onclick="addDays(3)">٣ أيام</button><button onclick="addDays(7)">٧ أيام</button></div>
@@ -117,23 +123,30 @@ function dd(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:0
 function nf(n){return (+n||0).toLocaleString('ar-EG')}
 function dshort(s){var p=(s||'').split('-');return p.length==3?nf(+p[2])+'/'+nf(+p[1]):esc(s)}
 function st(c){
- if(c.type!=='trial')return 'perm';
+ if(c.type=='perm')return 'perm';
+ if(c.type=='expired')return 'exp';
  var l=dd(today(),c.end);
  if(l<0)return 'exp'; if(l<=1)return 'soon'; return 'trial';
 }
 var NAMES={perm:'دائم',trial:'تجريبي',soon:'ينتهي قريب',exp:'منتهي'};
-var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['perm','دائم'],['exp','منتهي']];
+function tagName(c,s){
+ if(s!='trial')return NAMES[s];
+ return c.type=='monthly'?'شهري':c.type=='yearly'?'سنوي':'تجريبي';
+}
+var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['monthly','شهري'],['yearly','سنوي'],['perm','دائم'],['exp','منتهي']];
 function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('')}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
 function render(){
  drawChips();banner();
  var q=$('q').value.trim().toLowerCase(),tot=0,tr=0;
- D.forEach(function(c){tot+=+c.amount||0;var s=st(c);if(s=='trial'||s=='soon')tr++});
+ D.forEach(function(c){tot+=+c.amount||0;var s=st(c);if(c.type=='trial'&&(s=='trial'||s=='soon'))tr++});
  $('sC').textContent=nf(D.length);$('sP').textContent=nf(tot);$('sT').textContent=nf(tr);
  var L=D.filter(function(c){
   var s=st(c);
   if(filt=='due'&&!(s=='exp'||s=='soon'))return false;
-  if(filt=='trial'&&!(s=='trial'||s=='soon'))return false;
+  if(filt=='trial'&&!(c.type=='trial'&&(s=='trial'||s=='soon')))return false;
+  if(filt=='monthly'&&!(c.type=='monthly'&&(s=='trial'||s=='soon')))return false;
+  if(filt=='yearly'&&!(c.type=='yearly'&&(s=='trial'||s=='soon')))return false;
   if(filt=='perm'&&s!='perm')return false;
   if(filt=='exp'&&s!='exp')return false;
   return !q||(c.name||'').toLowerCase().indexOf(q)>-1||(c.phone||'').indexOf(q)>-1;
@@ -147,7 +160,7 @@ function render(){
   var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
   return '<div class="card '+s+'"><div class="row"><span class="nm">'+esc(c.name)+'</span>'
   +'<span class="ph">'+esc(c.phone)+'</span>'
-  +'<span class="tag">'+NAMES[s]+'</span>'
+  +'<span class="tag">'+tagName(c,s)+'</span>'
   +'<span class="amt">'+nf(c.amount)+' ج</span>'
   +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
   +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
@@ -155,7 +168,8 @@ function render(){
  }).join(''):'<div class="empty">مفيش عملاء</div>';
 }
 function toggleSearch(){var b=$('q'),o=b.style.display=='none';b.style.display=o?'block':'none';$('sbtn').className='ib'+(o?' on':'');if(o)$('q').focus();else{$('q').value='';render()}}
-function setType(t){type=t;$('bT').className=t=='trial'?'on':'';$('bP').className=t=='perm'?'on':'';$('endBox').style.display=t=='trial'?'block':'none'}
+function setType(t){type=t;$('ft').value=t;$('endBox').style.display=t=='trial'?'block':'none'}
+function addM(s,n){var d=new Date(s+'T00:00:00');d.setMonth(d.getMonth()+n);return iso(d)}
 function addDays(n){var s=$('fd').value||today();var d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);$('fe').value=iso(d)}
 function calcEnd(){if(type=='trial'&&!$('fe').value)addDays(3)}
 function openForm(id){
@@ -171,7 +185,11 @@ function save(){
  var n=$('fn').value.trim();if(!n){alert('اكتب الاسم');return}
  if(!$('fd').value){alert('اختار تاريخ البداية');return}
  if(type=='trial'&&!$('fe').value){alert('اختار تاريخ الانتهاء');return}
- var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),start:$('fd').value,type:type,end:type=='trial'?$('fe').value:'',amount:+$('fa').value||0};
+ var end='';
+ if(type=='trial')end=$('fe').value;
+ else if(type=='monthly')end=addM($('fd').value,1);
+ else if(type=='yearly')end=addM($('fd').value,12);
+ var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),start:$('fd').value,type:type,end:end,amount:+$('fa').value||0};
  var isNew=!editId;
  if(editId)D=D.map(function(x){return x.id==editId?c:x});else D.push(c);
  persist();closeM('m');render();
