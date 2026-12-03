@@ -26,6 +26,13 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 .chip{flex:none;padding:8px 14px;border-radius:20px;background:#fff;border:2px solid #cfd6e4;font:inherit;font-size:15px;color:var(--navy)}
 .chip.on{background:var(--navy);color:var(--gold);border-color:var(--navy)}
 .tbar{display:flex;align-items:center;gap:6px;padding-left:12px}.tbar .chips{flex:1 1 auto;min-width:0}.tools{flex:none;display:flex;align-items:center;gap:6px}.tools .ib{background:#fff;border:2px solid #cfd6e4;border-radius:12px;padding:6px 8px;color:var(--navy);line-height:0}.tools .ib.on{background:var(--navy);color:var(--gold);border-color:var(--navy)}.tools input{width:120px;padding:7px 8px;font-size:14px;border-radius:12px}.tools select{width:auto;padding:7px 8px;font-size:14px;border-radius:12px}
+.syn{margin:10px 12px 0;display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #cfd6e4;border-radius:12px;padding:6px 10px;font-size:13px;color:#56637d}
+.syn .st{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.syn.err{border-color:var(--red);color:var(--red)}
+.syn button{flex:none;border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:8px;padding:4px 9px;font:inherit;font-size:13px;line-height:1.3}
+.syn button.go{background:var(--navy);color:var(--gold)}
+.syn.busy .go{opacity:.55}
+.tag.sus{background:var(--red);color:#fff}
 .list{padding:0 12px}
 .card{background:#fff;border-radius:12px;padding:7px 10px;margin-bottom:8px;border-right:6px solid #aab;box-shadow:0 1px 4px #0001;min-width:0}
 .card.perm{border-right-color:var(--green)}
@@ -109,6 +116,7 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 <body>
 <header><span>📒 سجل العملاء</span><span class="hb"><button class="add" onclick="openForm()">+ عميل</button><button onclick="openBk()">نسخة احتياطية</button></span></header>
 <div class="ban" id="ban"></div>
+<div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncNow(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
 <div class="stats">
  <div class="stat"><b id="sC">0</b><span>العملاء</span></div>
  <div class="stat"><b id="sP">0</b><span>إجمالي المدفوع</span></div>
@@ -132,6 +140,15 @@ label{display:block;margin:10px 0 4px;font-size:15px}
  <label>المبلغ المدفوع (جنيه)</label><input id="fa" type="number" inputmode="decimal" placeholder="0">
  <button class="save" onclick="save()">حفظ</button>
  <button class="cancel" onclick="closeM('m')">إلغاء</button>
+</div></div>
+
+<div class="modal" id="sy"><div class="sheet">
+ <h3>إعدادات المزامنة</h3>
+ <label>رابط الـ Worker</label><input id="syU" dir="ltr" style="text-align:left" placeholder="https://xxxx.workers.dev" autocomplete="off" spellcheck="false">
+ <label>السر</label><input id="syS" type="password" dir="ltr" style="text-align:left" autocomplete="off" spellcheck="false" placeholder="نفس السر بتاع أداة التفعيل">
+ <p style="font-size:14px;color:#56637d;margin:8px 0 0">السر بيتحفظ على الجهاز ده بس. العملاء اللي بتفعّلهم من الأداة بيظهروا هنا لوحدهم.</p>
+ <button class="save" onclick="saveSyn()">حفظ وزامن</button>
+ <button class="cancel" onclick="closeM('sy')">إلغاء</button>
 </div></div>
 
 <div class="modal" id="bk"><div class="sheet bk">
@@ -202,9 +219,9 @@ function render(){
   var s=st(c);
   var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
   var dev=c.dev?'<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\')">'+CPY_SVG+'</button></span>':'';
-  return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+esc(c.name)+'</span>'+dev+'</span>'
+  return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+(c.name?esc(c.name):'بدون اسم')+'</span>'+dev+'</span>'
   +'<span class="ph">'+esc(c.phone)+'</span>'
-  +'<span class="tag">'+NAMES[s]+'</span>'
+  +'<span class="tag">'+NAMES[s]+'</span>'+(c.act&&c.act.rev?'<span class="tag sus">موقوف</span>':'')
   +'<span class="amt">'+nf(c.amount)+' ج</span>'
   +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
   +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
@@ -318,6 +335,63 @@ function notify(){
 document.addEventListener('visibilitychange',function(){if(!document.hidden){render();notify()}});
 setTimeout(notify,1500);
 render();
+var SYU='clients_sync_url',SYS='clients_sync_secret',SYL='clients_sync_last',syBusy=false,syAt=0;
+function ndev(s){return String(s||'').toUpperCase().replace(/[^A-Z2-9]/g,'')}
+function lg(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function synLine(t,err){var e=$('syn');$('synT').textContent=t;e.className='syn'+(err?' err':'')+(syBusy?' busy':'')}
+function synLast(){
+ var l;try{l=JSON.parse(lg(SYL)||'null')}catch(e){}
+ if(!l){synLine(lg(SYS)&&lg(SYU)?'لسه مفيش مزامنة':'المزامنة مش متظبطة — اضغط ⚙️');return}
+ var d=new Date(l.t),tm=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+ if(iso(d)!==today())tm=dshort(iso(d))+' '+tm;
+ synLine('آخر مزامنة '+tm+' • '+nf(l.n)+' جديد • '+nf(l.u)+' اتحدّث');
+}
+function openSyn(){$('syU').value=lg(SYU)||'https://orange-voice-a5a4.mr-oct-1987.workers.dev';$('syS').value=lg(SYS);$('sy').classList.add('show')}
+function saveSyn(){
+ try{localStorage.setItem(SYU,$('syU').value.trim().replace(/\/+$/,''));localStorage.setItem(SYS,$('syS').value.trim())}catch(e){}
+ closeM('sy');syncNow(true);
+}
+function mergeAct(recs){
+ var n=0,u=0,t0=today();
+ recs.forEach(function(r){
+  var dv=ndev(r.device);if(!/^[A-Z2-9]{8}$/.test(dv))return;
+  var tr=r.plan==='trial',ty=tr?'trial':'perm',en=tr?(r.expires||''):'';
+  var c=D.filter(function(x){return ndev(x.dev)===dv})[0];
+  if(!c){
+   D.push({id:'a'+dv+Date.now().toString(36),name:r.n||'',phone:r.p||'',dev:dv,start:r.at||t0,type:ty,end:en,amount:0,act:r});n++;return;
+  }
+  var ch=false;
+  if(c.type!==ty){c.type=ty;ch=true}
+  if((c.end||'')!==en){c.end=en;ch=true}
+  if(!c.name&&r.n){c.name=r.n;ch=true}
+  if(!c.phone&&r.p){c.phone=r.p;ch=true}
+  if(JSON.stringify(c.act||null)!==JSON.stringify(r)){c.act=r;ch=true}
+  if(ch)u++;
+ });
+ return {n:n,u:u};
+}
+function quietBackup(){
+ try{localStorage.setItem('clients_autobackup',JSON.stringify({t:Date.now(),data:D}))}catch(e){}
+ if(FSA)writeLinked(false).catch(function(){});
+}
+async function syncNow(manual){
+ var u=lg(SYU).replace(/\/+$/,''),s=lg(SYS);
+ if(!u||!s){if(manual)openSyn();else synLast();return}
+ if(syBusy)return;
+ syBusy=true;syAt=Date.now();synLine('جاري المزامنة…');
+ try{
+  var r=await fetch(u+'/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:s})});
+  var j=await r.json();
+  if(!j||!j.ok){syBusy=false;synLine(j&&j.reason==='auth'?'السر غلط — اتأكد منه من ⚙️':'السيرفر مردّش صح — تأكد إن الـ Worker v1.2.0',1);return}
+  var m=mergeAct(Array.isArray(j.records)?j.records:[]);
+  if(m.n||m.u){persist();quietBackup()}
+  try{localStorage.setItem(SYL,JSON.stringify({t:Date.now(),n:m.n,u:m.u}))}catch(e){}
+  syBusy=false;render();synLast();
+  if(manual||m.n)toast(m.n?'اتضاف '+nf(m.n)+' عميل جديد':'المزامنة تمت ✓');
+ }catch(e){syBusy=false;synLine('مفيش اتصال بالـ Worker',1)}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-syAt>60000)syncNow(false)});
+synLast();syncNow(false);
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
 </body>
