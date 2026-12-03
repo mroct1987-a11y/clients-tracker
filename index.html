@@ -33,7 +33,9 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 .card.soon{border-right-color:var(--orange);background:#fff6e5}
 .card.exp{border-right-color:var(--red);background:#fdecec}
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.nm{font-size:14px;font-weight:900;flex:1 1 90px;min-width:90px;white-space:normal;word-break:break-word;line-height:1.3}
+.nmg{display:flex;align-items:center;gap:4px;flex:1 1 90px;min-width:90px}
+.row.hasdev .nmg{flex:1 1 100%;min-width:0}
+.nm{font-size:14px;font-weight:900;min-width:0;white-space:normal;word-break:break-word;line-height:1.3}
 .ph{direction:ltr;unicode-bidi:embed;color:#4a5a78;font-size:14px;flex:none;white-space:nowrap}
 .dt{direction:ltr;font-size:14px;color:#56637d;flex:none;white-space:nowrap}
 .tag{font-size:14px;padding:2px 7px;border-radius:8px;color:#fff;background:var(--green);white-space:nowrap;flex:none}
@@ -43,12 +45,12 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 .acts button,.acts a{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;padding:3px 4px;border-radius:7px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:12px;line-height:1}
 .acts .wa{border-color:#25D366;padding:3px 5px}.acts .wa svg{width:18px;height:18px;display:block}
 .acts .del{border-color:var(--red);color:var(--red)}
-.cdc{display:inline-flex;align-items:center;gap:3px;flex:none;max-width:100%;background:#eef2f8;border:1.5px solid #cfd6e4;border-radius:8px;padding:1px 4px;font-size:12px;line-height:1.6}
-.cdc i{font-style:normal;font-size:10px;color:#6b7a95;font-weight:700;white-space:nowrap}
-.cdc b{direction:ltr;unicode-bidi:embed;font-weight:900;color:#2c3a58;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:44vw}
-.cdc button{border:none;background:none;padding:1px 2px;margin:0;line-height:0;color:var(--navy);display:inline-flex;align-items:center}
+.cdc{display:inline-flex;align-items:center;gap:2px;flex:none;max-width:100%;background:#eef2f8;border:1.5px solid #cfd6e4;border-radius:7px;padding:0 4px;font-size:11px;line-height:1.5}
+.cdc i{font-style:normal;font-size:9px;color:#6b7a95;font-weight:700;white-space:nowrap}
+.cdc b{direction:ltr;unicode-bidi:embed;font-weight:900;color:#2c3a58;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:30vw}
+.cdc button{border:none;background:none;padding:2px 4px;margin:0;line-height:0;color:var(--navy);display:inline-flex;align-items:center;border-radius:5px}
+.cdc button svg{width:12px;height:12px;display:block}
 .cdc button:active{color:var(--gold)}
-.crow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
 .fab{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--navy);border:none;border-radius:30px;padding:14px 34px;font:inherit;font-size:20px;font-weight:900;box-shadow:0 4px 14px #0005;z-index:6}
 .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--navy);color:var(--gold);padding:12px 26px;border-radius:24px;font-size:18px;font-weight:900;z-index:20;box-shadow:0 4px 14px #0005}
 .empty{text-align:center;color:#7a86a0;padding:40px 10px}
@@ -88,7 +90,6 @@ label{display:block;margin:10px 0 4px;font-size:15px}
  <label>الاسم</label><input id="fn">
  <label>رقم الموبايل</label><input id="fp" type="tel" inputmode="tel" style="direction:ltr;text-align:right">
  <label>كود الجهاز <span style="font-weight:400;color:#7a86a0">(اختياري)</span></label><input id="fdev" style="direction:ltr;text-align:right" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="U8R7JG94">
- <label>الكود <span style="font-weight:400;color:#7a86a0">(اختياري)</span></label><input id="fact" style="direction:ltr;text-align:right" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="8QPZ9-C8YQR.M1">
  <label>تاريخ بداية الاشتراك</label><input id="fd" type="date" onchange="calcEnd()">
  <label>النوع</label>
  <div class="seg"><button id="bT" onclick="setType('trial')">تجريبي</button><button id="bP" onclick="setType('perm')">دائم</button></div>
@@ -135,7 +136,7 @@ var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجري�
 function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('')}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
 function norm(s){return String(s||'').toLowerCase().replace(/[\s\-.()\/+_]/g,'')}
-function copyC(id,f){var c=D.filter(function(x){return x.id==id})[0];if(!c)return;var v=f=='dev'?c.dev:c.act;if(v)copyText(v)}
+function copyC(id){var c=D.filter(function(x){return x.id==id})[0];if(!c)return;if(c.dev)copyText(c.dev)}
 function copyText(v){
  var done=function(){toast('تم النسخ ✓')};
  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(done).catch(function(){copyFallback(v,done)})}
@@ -158,8 +159,8 @@ function render(){
   if(filt=='perm'&&s!='perm')return false;
   if(filt=='exp'&&s!='exp')return false;
   return !q||(c.name||'').toLowerCase().indexOf(q)>-1||(c.phone||'').indexOf(q)>-1
-   ||(c.dev||'').toLowerCase().indexOf(q)>-1||(c.act||'').toLowerCase().indexOf(q)>-1
-   ||(nq&&(norm(c.dev).indexOf(nq)>-1||norm(c.act).indexOf(nq)>-1));
+   ||(c.dev||'').toLowerCase().indexOf(q)>-1
+   ||(nq&&norm(c.dev).indexOf(nq)>-1);
  });
   var so=$('srt').value;
  if(so=='name')L.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
@@ -168,17 +169,15 @@ function render(){
  $('list').innerHTML=L.length?L.map(function(c){
   var s=st(c);
   var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
-  var codes='';
-  if(c.dev)codes+='<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\',\'dev\')">'+CPY_SVG+'</button></span>';
-  if(c.act)codes+='<span class="cdc"><i>كود</i><b>'+esc(c.act)+'</b><button title="نسخ الكود" onclick="copyC(\''+c.id+'\',\'act\')">'+CPY_SVG+'</button></span>';
-  return '<div class="card '+s+'"><div class="row"><span class="nm">'+esc(c.name)+'</span>'
+  var dev=c.dev?'<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\')">'+CPY_SVG+'</button></span>':'';
+  return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+esc(c.name)+'</span>'+dev+'</span>'
   +'<span class="ph">'+esc(c.phone)+'</span>'
   +'<span class="tag">'+NAMES[s]+'</span>'
   +'<span class="amt">'+nf(c.amount)+' ج</span>'
   +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
   +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
   +'<button class="del" title="حذف" onclick="del(\''+c.id+'\')">🗑️</button></span></div>'
-  +(codes?'<div class="crow">'+codes+'</div>':'')+'</div>'
+  +'</div>'
  }).join(''):'<div class="empty">مفيش عملاء</div>';
 }
 function toggleSearch(){var b=$('q'),o=b.style.display=='none';b.style.display=o?'block':'none';$('sbtn').className='ib'+(o?' on':'');if(o)$('q').focus();else{$('q').value='';render()}}
@@ -188,7 +187,7 @@ function calcEnd(){if(type=='trial'&&!$('fe').value)addDays(3)}
 function openForm(id){
  editId=id||null;var c=D.filter(function(x){return x.id==id})[0]||{};
  $('mt').textContent=id?'تعديل عميل':'عميل جديد';
- $('fn').value=c.name||'';$('fp').value=c.phone||'';$('fdev').value=c.dev||'';$('fact').value=c.act||'';$('fd').value=c.start||today();
+ $('fn').value=c.name||'';$('fp').value=c.phone||'';$('fdev').value=c.dev||'';$('fd').value=c.start||today();
  $('fa').value=c.amount||'';setType(c.type||'trial');
  $('fe').value=c.end||'';if(!id)addDays(3);
  $('m').classList.add('show');
@@ -198,8 +197,8 @@ function save(){
  var n=$('fn').value.trim();if(!n){alert('اكتب الاسم');return}
  if(!$('fd').value){alert('اختار تاريخ البداية');return}
  if(type=='trial'&&!$('fe').value){alert('اختار تاريخ الانتهاء');return}
- var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),dev:$('fdev').value.trim(),act:$('fact').value.trim(),start:$('fd').value,type:type,end:type=='trial'?$('fe').value:'',amount:+$('fa').value||0};
- if(editId)D=D.map(function(x){return x.id==editId?c:x});else D.push(c);
+ var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),dev:$('fdev').value.trim(),start:$('fd').value,type:type,end:type=='trial'?$('fe').value:'',amount:+$('fa').value||0};
+ if(editId){var old=D.filter(function(x){return x.id==editId})[0]||{};if(old.act)c.act=old.act;D=D.map(function(x){return x.id==editId?c:x})}else D.push(c);
  persist();closeM('m');render();
  autoBackup();
 }
