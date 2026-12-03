@@ -209,8 +209,8 @@ function st(c){
  if(l<0)return 'exp'; if(l<=(isTr(c)?1:2))return 'soon'; return isTr(c)?'trial':'perm';
 }
 var NAMES={perm:'دائم',trial:'تجريبي',soon:'ينتهي قريب',exp:'منتهي'};
-var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['perm','دائم'],['exp','منتهي']];
-function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('')}
+var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['month','شهر'],['year','سنة'],['perm','دائم'],['exp','منتهي']];
+function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('');var on=$('chips').querySelector('.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
 function norm(s){return String(s||'').toLowerCase().replace(/[\s\-.()\/+_]/g,'')}
 function copyC(id){var c=D.filter(function(x){return x.id==id})[0];if(!c)return;if(c.dev)copyText(c.dev)}
@@ -232,8 +232,11 @@ function render(){
  var L=D.filter(function(c){
   var s=st(c);
   if(filt=='due'&&!(s=='exp'||s=='soon'))return false;
-  if(filt=='trial'&&!(isTr(c)&&(s=='trial'||s=='soon')))return false;
-  if(filt=='perm'&&!(!isTr(c)&&(s=='perm'||s=='soon')))return false;
+  var pp=c.act?c.act.plan:(c.type==='trial'?'trial':'lifetime');
+  if(filt=='trial'&&!(pp=='trial'&&s!='exp'))return false;
+  if(filt=='month'&&!(pp=='month'&&s!='exp'))return false;
+  if(filt=='year'&&!(pp=='year'&&s!='exp'))return false;
+  if(filt=='perm'&&pp!='lifetime')return false;
   if(filt=='exp'&&s!='exp')return false;
   return !q||(c.name||'').toLowerCase().indexOf(q)>-1||(c.phone||'').indexOf(q)>-1
    ||(c.dev||'').toLowerCase().indexOf(q)>-1
@@ -249,7 +252,7 @@ function render(){
   var dev=c.dev?'<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\')">'+CPY_SVG+'</button></span>':'';
   return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+(c.name?esc(c.name):'بدون اسم')+'</span>'+dev+'</span>'
   +'<span class="ph">'+esc(c.phone)+'</span>'
-  +'<span class="tag">'+((c.act&&(s=='trial'||s=='perm'))?(PL[c.act.plan]||NAMES[s]):NAMES[s])+'</span>'+(c.act&&c.act.rev?'<span class="tag sus">موقوف</span>':'')
+  +'<span class="tag">'+((c.act&&(s=='trial'||s=='perm'))?(planLbl(c)||NAMES[s]):NAMES[s])+'</span>'+(c.act&&c.act.rev?'<span class="tag sus">موقوف</span>':'')
   +'<span class="amt">'+nf(c.amount)+' ج</span>'
   +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
   +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
@@ -259,6 +262,17 @@ function render(){
  }).join(''):'<div class="empty">مفيش عملاء</div>';
 }
 var PL={trial:'تجريبي',month:'شهر',year:'سنة',lifetime:'دائم'};
+function planLbl(c){
+ var a=c.act||{},m=/^([TMYL])(\d*)$/i.exec(String(a.wm||'').split('.')[0]),fam={T:'trial',M:'month',Y:'year',L:'lifetime'};
+ if(m){var k=m[1].toUpperCase(),n=parseInt(m[2],10)||0;
+  if(fam[k]===a.plan){
+   if(k=='L')return 'دائم';
+   if(k=='T'&&n>0)return n==1?'تجريبي يوم':n==2?'تجريبي يومين':'تجريبي '+nf(n)+(n<=10?' أيام':' يوم');
+   if(k=='M'&&n>0)return n==1?'شهر':n==2?'شهرين':nf(n)+' شهور';
+   if(k=='Y'&&n>0)return n==1?'سنة':n==2?'سنتين':nf(n)+' سنين';
+  }}
+ return PL[a.plan]||'';
+}
 function actCode(c){var a=c.act||{};return a.code?a.code+(a.wm?'.'+a.wm:''):''}
 function actRow(c,ph){
  var sus=c.act&&c.act.rev,code=actCode(c);
