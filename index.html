@@ -278,7 +278,8 @@ function actRow(c,ph){
  var sus=c.act&&c.act.rev,code=actCode(c);
  var t='كود التفعيل لتطبيق محفظة المعلم ('+(PL[c.act.plan]||'')+'):\n'+code;
  var e=endOf(c);
- return '<div class="acts2"><span class="dt">'+(e?'ينتهي '+dshort(e):(c.act.plan==='lifetime'?'بلا انتهاء':''))+'</span>'
+ var st=c.start?('<span class="dt">بداية '+dshort(c.start)+'</span>'):'';
+ return '<div class="acts2">'+st+'<span class="dt">'+(e?'ينتهي '+dshort(e):(c.act.plan==='lifetime'?'بلا انتهاء':''))+'</span>'
   +'<button class="'+(sus?'rs':'')+'" onclick="togSus(\''+c.id+'\')">'+(sus?'▶ استئناف':'⏸ إيقاف')+'</button>'
   +(code?'<button onclick="copyCode(\''+c.id+'\')">📋 نسخ الكود</button>':'')
   +(code?'<a class="wa2" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(t)+'">💬 إرسال الكود</a>':'')
