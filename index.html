@@ -123,11 +123,34 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 .ban .s{font-size:14px;margin-top:4px;color:#56637d}
 .ban button{margin-top:8px;padding:8px 14px;border-radius:10px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:14px}
 </style>
+
+<style id="v4style">
+.ocgo{display:block;box-sizing:border-box;width:calc(100% - 20px);margin:10px 10px 0;padding:11px;border-radius:12px;border:1.5px solid #c5ccd6;background:#fff;color:#14284b;font:inherit;font-size:14px;font-weight:800}
+.cred{font-size:11.5px;color:#0f3d8a;background:#eef3fb;border:1px solid #cfdcf2;border-radius:8px;padding:2px 7px;margin-inline-end:6px;white-space:nowrap}
+.clm{margin:10px 10px 0;border:1px solid #f0c36d;background:#fff8e8;border-radius:14px;padding:10px 12px}
+.clmh{font-weight:800;font-size:13.5px;color:#8a5a00;margin-bottom:6px}
+.clmr{border-top:1px solid #f3e0b8;padding:8px 0 6px}
+.clmr:first-of-type{border-top:0}
+.clmn b{font-size:14px}
+.clmn span{color:#5b6678;font-size:12.5px;margin-inline-start:6px}
+.clmd{font-size:12.5px;color:#33415c;margin-top:3px;line-height:1.7}
+.clmb{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap}
+.clmb button{font-size:12.5px;font-weight:700;border:1px solid #c5ccd6;background:#fff;color:#14284b;border-radius:9px;padding:7px 11px}
+.clmb button.mv{background:#1b6b2f;border-color:#1b6b2f;color:#fff}
+.mgrow{display:flex;gap:9px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid #eef1f6;font-size:13px;line-height:1.6}
+.mgrow input{margin-top:3px;width:18px;height:18px}
+.ocbox{width:100%;box-sizing:border-box;min-height:92px;padding:11px;font-size:14px;border:1px solid #b9c6dd;border-radius:11px;font-family:inherit}
+.ocres{border:1px solid #dfe5ef;border-radius:12px;padding:11px 12px;margin-top:10px;font-size:13px;line-height:1.8;background:#f8fafd}
+.ocres b{color:#14284b}
+.ocbtn{display:inline-block;margin:6px 4px 0 0;font-size:13px;font-weight:700;border:1px solid #c5ccd6;border-radius:10px;padding:9px 12px;background:#fff;color:#14284b;text-decoration:none}
+.ocbtn.pri{background:#1b6b2f;border-color:#1b6b2f;color:#fff}
+</style>
 </head>
 <body>
 <header><span>📒 سجل العملاء</span><span class="hb"><button class="add" onclick="openAct()">＋ عميل جديد</button><button onclick="openBk()">نسخة احتياطية</button></span></header>
 <div class="ban" id="ban"></div>
 <div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncNow(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
+<button class="ocgo" onclick="openOldCode()">🔑 عندي كود قديم — الصق رسالة العميل</button>
 <div class="stats">
  <div class="stat"><b id="sC">0</b><span>العملاء</span></div>
  <div class="stat"><b id="sP">0</b><span>إجمالي المدفوع</span></div>
@@ -274,15 +297,32 @@ function planLbl(c){
  return PL[a.plan]||'';
 }
 function actCode(c){var a=c.act||{};return a.code?a.code+(a.wm?'.'+a.wm:''):''}
+function loginMsg(c){
+ var a=c.act||{},e=endOf(c),pl=PL[a.plan]||'',full=actCode(c);
+ var u=a.u?String(a.u):'',pw=a.pw?String(a.pw):'';
+ if(!u)return 'كود التفعيل لتطبيق محفظة المعلم ('+(pl||'')+'):\n'+full;
+ var L=[];
+ L.push('أهلاً '+(c.name?('أ/ '+c.name):'')+'،');
+ L.push('ده حسابك في محفظة المعلم:');
+ L.push('رقم حسابك: '+u);
+ L.push('كود التفعيل بتاعك: '+(pw||full));
+ L.push('اشتراكك: '+(pl||'—')+(e?(' لحد '+dshort(e)):''));
+ L.push('لو البرنامج طلب تفعيل تاني، دوس «عندي حساب؟» واكتب الرقم والكود، وهو هيفتح لوحده بعد موافقة المستر.');
+ return L.join('\n');
+}
 function actRow(c,ph){
- var sus=c.act&&c.act.rev,code=actCode(c);
- var t='كود التفعيل لتطبيق محفظة المعلم ('+(PL[c.act.plan]||'')+'):\n'+code;
+ var sus=c.act&&c.act.rev,code=actCode(c),a=c.act||{};
+ var u=a.u?String(a.u):'',pw=a.pw?String(a.pw):'';
+ var t=loginMsg(c);
  var e=endOf(c);
  var st=c.start?('<span class="dt">بداية '+dshort(c.start)+'</span>'):'';
- return '<div class="acts2">'+st+'<span class="dt">'+(e?'ينتهي '+dshort(e):(c.act.plan==='lifetime'?'بلا انتهاء':''))+'</span>'
+ var cred=u?('<span class="cred">🔑 <b dir="ltr">'+esc(u)+'</b>'+(pw?(' · <b dir="ltr">'+esc(pw)+'</b>'):'')+'</span>'):'';
+ return '<div class="acts2">'+st+'<span class="dt">'+(e?'ينتهي '+dshort(e):(a.plan==='lifetime'?'بلا انتهاء':''))+'</span>'
+  +cred
   +'<button class="'+(sus?'rs':'')+'" onclick="togSus(\''+c.id+'\')">'+(sus?'▶ استئناف':'⏸ إيقاف')+'</button>'
   +(code?'<button onclick="copyCode(\''+c.id+'\')">📋 نسخ الكود</button>':'')
-  +(code?'<a class="wa2" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(t)+'">💬 إرسال الكود</a>':'')
+  +(code?'<a class="wa2" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(t)+'">'+(u?'💬 ابعت بيانات الدخول':'💬 إرسال الكود')+'</a>':'')
+  +'<button onclick="openMerge(\''+c.id+'\')">🧩 دمج</button>'
   +'<button class="dl" onclick="delFull(\''+c.id+'\')">🗑️ حذف نهائي</button></div>';
 }
 var DEL='clients_deleted';
@@ -314,10 +354,13 @@ async function delFull(id){
  var c=byId(id);if(!c||rowBusy[id])return;
  var dv=ndev((c.act&&c.act.device)||c.dev);if(!dv)return;
  if(!confirm('حذف نهائي لـ «'+(c.name||'بدون اسم')+'»؟\nهيتمسح تفعيله من الـ Worker ومن السجل، ومش هيرجع غير لو فعّلته تاني.'))return;
- rowBusy[id]=1;var j=await adm('delete',dv);delete rowBusy[id];
+ rowBusy[id]=1;
+  /* v3.2: نوقف الاول، بعدها نمسح — كده اي نسخة قديمة من التطبيق بتقفل برضه */
+  try{await adm('suspend',dv)}catch(e){}
+  var j=await adm('delete',dv);delete rowBusy[id];
  if(!j)return;
  if(!j.ok){toast(errMsg(j.reason));return}
- if(typeof j.deleted!=='boolean'){alert('الـ Worker المنشور قديم: مش بيعرف «حذف نهائي». ارفع v1.2.1 الأول.');return}
+ if(typeof j.deleted!=='boolean'){alert('الـ Worker المنشور قديم: مش بيعرف «حذف نهائي». ارفع نسخة الـ Worker الجديدة v2.0.0 الأول.');return}
  D=D.filter(function(x){return x.id!=id});delAdd(dv);persist();quietBackup();render();toast('اتحذف نهائي ✓');
 }
 function copyCode(id){var c=byId(id);if(!c)return;var v=actCode(c);if(v)copyText(v)}
@@ -347,11 +390,11 @@ async function doAct(){
  $('abtn').disabled=false;
  if(!j)return;
  if(!j.ok){aMsg(errMsg(j.reason));return}
- if(typeof j.saved!=='boolean'){aMsg('الـ Worker المنشور قديم: التفعيل المباشر مش هيشتغل. ارفع v1.2.1 الأول.');return}
+ if(typeof j.saved!=='boolean'){aMsg('الـ Worker المنشور قديم: التفعيل المباشر مش هيشتغل. ارفع نسخة الـ Worker الجديدة v2.0.0 الأول.');return}
  if(j.saved===false){aMsg('<b>⚠ التفعيل اتحسب بس متسجلش.</b><br>تخزين ACT_STORE مش مربوط على الـ Worker، فالجهاز مش هيتفعّل. اربط الـ KV باسم ACT_STORE وارفع الـ Worker من تاني.');return}
  var rc=j.record||{};
  delRm(dv);
- var r={device:dv,code:rc.code||'',plan:rc.plan||apl,expires:rc.expires||null,wm:rc.wm||'',at:today(),rev:false,n:n,p:p};
+ var r={device:dv,code:rc.code||'',plan:rc.plan||apl,expires:rc.expires||null,wm:rc.wm||'',at:today(),rev:false,n:n,p:p,u:rc.u||'',pw:rc.pw||'',prev:Array.isArray(rc.prev)?rc.prev:[]};
  var old=D.filter(function(x){return ndev(x.dev)===dv})[0];
  if(old&&old.act&&old.act.at)r.at=old.act.at;
  mergeAct([r]);
@@ -481,17 +524,28 @@ function saveSyn(){
  try{localStorage.setItem(SYU,$('syU').value.trim().replace(/\/+$/,''));localStorage.setItem(SYS,$('syS').value.trim())}catch(e){}
  closeM('sy');syncNow(true);
 }
+var MRG='clients_merged';
+function mergedList(){try{var a=JSON.parse(lg(MRG)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function mergedSet(a){try{localStorage.setItem(MRG,JSON.stringify(a))}catch(e){}}
+function mergedAdd(dv){var a=mergedList();if(a.indexOf(dv)<0){a.push(dv);mergedSet(a)}}
 function mergeAct(recs){
- var n=0,u=0,t0=today(),DELS=delList();
+ var n=0,u=0,t0=today(),DELS=delList(),MRGS=mergedList();
  recs.forEach(function(r){
   var dv=ndev(r.device);if(!/^[A-Z2-9]{8}$/.test(dv))return;
   if(DELS.indexOf(dv)>-1)return;
+  /* v3.2: سجل اتنقل تفعيله على جهاز تاني، أو اتحذف بالدمج */
+  if(r.movedTo)return;
+  if(MRGS.indexOf(dv)>-1)return;
   var tr=r.plan==='trial',ty=tr?'trial':'perm',en=tr?(r.expires||''):'';
-  var c=D.filter(function(x){return ndev(x.dev)===dv})[0];
+  /* v3.2: العميل بيتعرف برقم حسابه (u) الأول، والجهاز بعده */
+  var uk=r.u?ndev(r.u):'';
+  var c=uk?D.filter(function(x){return x.act&&ndev(x.act.u||'')===uk})[0]:null;
+  if(!c)c=D.filter(function(x){return ndev(x.dev)===dv})[0];
   if(!c){
    D.push({id:'a'+dv+Date.now().toString(36),name:r.n||'',phone:r.p||'',dev:dv,start:r.at||t0,type:ty,end:en,amount:0,act:r});n++;return;
   }
   var ch=false;
+  if(uk&&ndev(c.dev)!==dv){c.dev=dv;ch=true}
   if(c.type!==ty){c.type=ty;ch=true}
   if((c.end||'')!==en){c.end=en;ch=true}
   if(!c.name&&r.n){c.name=r.n;ch=true}
@@ -513,11 +567,12 @@ async function syncNow(manual){
  try{
   var r=await fetch(u+'/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:s})});
   var j=await r.json();
-  if(!j||!j.ok){syBusy=false;synLine(j&&j.reason==='auth'?'السر غلط — اتأكد منه من ⚙️':'السيرفر مردّش صح — تأكد إن الـ Worker v1.2.0',1);return}
+  if(!j||!j.ok){syBusy=false;synLine(j&&j.reason==='auth'?'السر غلط — اتأكد منه من ⚙️':'السيرفر مردّش صح — تأكد إن الـ Worker شغال (v2.0.0)',1);return}
+  CL=Array.isArray(j.claims)?j.claims:[];
   var m=mergeAct(Array.isArray(j.records)?j.records:[]);
   if(m.n||m.u){persist();quietBackup()}
   try{localStorage.setItem(SYL,JSON.stringify({t:Date.now(),n:m.n,u:m.u}))}catch(e){}
-  syBusy=false;render();synLast();
+  syBusy=false;render();try{drawClaims()}catch(e){};synLast();
   if(manual||m.n)toast(m.n?'اتضاف '+nf(m.n)+' عميل جديد':'المزامنة تمت ✓');
  }catch(e){syBusy=false;synLine('مفيش اتصال بالـ Worker',1)}
 }
@@ -525,5 +580,239 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&Dat
 synLast();syncNow(false);
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
+<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.2</div>
+
+<script id="v4block">
+/* v3.2 — «عندي كود قديم» + طلبات الاسترجاع + دمج العملاء
+   الحساب: رقم الحساب (u) = كود الجهاز وقت أول تفعيل، كود التفعيل (pw) = أول كود.
+   الاتنين ثابتين على السجل، والجهاز اللي بيتغير. */
+var CL=[];
+function normPhone(v){
+  var d=String(v||'').replace(/[^0-9]/g,'');
+  if(d.indexOf('0020')===0)d=d.slice(4);
+  else if(d.indexOf('20')===0&&d.length>10)d=d.slice(2);
+  if(d.length===10&&d.charAt(0)==='1')d='0'+d;
+  return d;
+}
+function remDays(c){var e=endOf(c);if(!e)return null;return dd(today(),e)}
+
+/* ---------- طلبات الاسترجاع ---------- */
+function drawClaims(){
+  var host=$('clm');
+  if(!host){
+    host=document.createElement('div');host.id='clm';host.className='clm';
+    var b=$('ban');b.parentNode.insertBefore(host,b.nextSibling);
+  }
+  if(!CL.length){host.style.display='none';host.innerHTML='';return}
+  host.style.display='block';
+  host.innerHTML='<div class="clmh">🔑 طلبات استرجاع ('+nf(CL.length)+') — محتاجة موافقتك</div>'+CL.map(function(k,i){
+    var e=k.expires?('ينتهي '+dshort(k.expires)):'بلا انتهاء';
+    return '<div class="clmr">'
+     +'<div class="clmn"><b>'+esc(k.n||'بدون اسم')+'</b><span>'+esc(k.p||'')+'</span></div>'
+     +'<div class="clmd">رقم حسابه <b dir="ltr">'+esc(k.user||'')+'</b> · '+esc(PL[k.plan]||k.plan||'')+' · '+e+'</div>'
+     +'<div class="clmd">الجهاز الجديد <b dir="ltr">'+esc(k.device||'')+'</b>'+(k.from?(' · القديم <b dir="ltr">'+esc(k.from)+'</b>'):'')+'</div>'
+     +'<div class="clmb"><button class="mv" onclick="doMove('+i+')">✅ انقل التفعيل</button>'
+     +'<button onclick="dismissClaim('+i+')">تجاهل</button>'
+     +'<button onclick="findInList('+i+')">افتحه في السجل</button></div></div>';
+  }).join('');
+}
+async function doMove(i){
+  var k=CL[i];if(!k)return;
+  if(!confirm('نقل تفعيل «'+(k.n||'العميل')+'» على الجهاز '+k.device+'؟\nنفس الخطة ونفس تاريخ الانتهاء، والجهاز القديم هيتوقف.'))return;
+  var j=await adm('move',k.device,{from:k.from});
+  if(!j)return;
+  if(!j.ok){toast(errMsg(j.reason)||'حصلت مشكلة');return}
+  var row=null;
+  for(var q=0;q<D.length;q++){
+    var c=D[q];
+    if(ndev(c.dev)===ndev(k.from)){row=c;break}
+    if(c.act&&ndev(c.act.u||'')===ndev(k.user)){row=c;break}
+  }
+  if(row){
+    row.dev=ndev(k.device);
+    var a=row.act||{};
+    row.act={device:ndev(k.device),code:j.record.code||a.code,plan:j.record.plan||a.plan,expires:j.record.expires||a.expires,
+             wm:j.record.wm||a.wm,at:a.at||today(),rev:false,n:j.record.n||a.n||'',p:j.record.p||a.p||'',
+             u:j.record.u||a.u||'',pw:j.record.pw||a.pw||'',prev:j.record.prev||a.prev||[]};
+  }
+  persist();quietBackup();
+  CL.splice(i,1);drawClaims();render();toast('اتنقل ✓');
+  syncNow(false);
+}
+async function dismissClaim(i){
+  var k=CL[i];if(!k)return;
+  if(!confirm('تلغي طلب «'+(k.n||'العميل')+'»؟'))return;
+  await adm('dismiss',k.device);
+  CL.splice(i,1);drawClaims();toast('اتلغى');
+}
+function findInList(i){
+  var k=CL[i];var u=k?(k.user||''):'';
+  if(!u)return;
+  var c=D.filter(function(x){return x.act&&ndev(x.act.u||'')===ndev(u)})[0];
+  $('q').value=c?(c.name||c.phone||''):u;
+  $('q').style.display='block';
+  render();
+  try{$('list').scrollIntoView({block:'start'})}catch(e){}
+}
+
+/* ---------- دمج العملاء ---------- */
+var MG=null;
+function openMerge(id){
+  MG=id;var c=byId(id);if(!c)return;
+  var others=D.filter(function(x){return x.id!=id});
+  $('mgName').textContent=c.name||'بدون اسم';
+  $('mgList').innerHTML=others.length?others.map(function(x){
+    var e=endOf(x);
+    return '<label class="mgrow"><input type="checkbox" value="'+x.id+'"><span><b>'+esc(x.name||'بدون اسم')+'</b> · '+esc(x.phone||'')
+      +' · <span dir="ltr">'+esc(x.dev||'')+'</span> · '+(e?'ينتهي '+dshort(e):'بلا انتهاء')+' · '+nf(x.amount)+' ج</span></label>';
+  }).join(''):'<div style="color:#7a86a0;padding:10px 0">مفيش صفوف تانية</div>';
+  $('mg').classList.add('show');
+}
+async function doMerge(){
+  var c=byId(MG);if(!c)return;
+  var ids=[].slice.call(document.querySelectorAll('#mgList input:checked')).map(function(i){return i.value});
+  if(!ids.length){alert('اختار الصفوف اللي تتدمج');return}
+  if(!confirm('دمج '+ids.length+' صف في «'+(c.name||'بدون اسم')+'»؟\n\n• أطول تاريخ انتهاء هو اللي هيفضل.\n• المبلغ مش هيتجمع، هيفضل مبلغ الصف الأساسي.\n• تفعيل الأجهزة التانية هيتوقف على السيرفر (مش بيتمسح).'))return;
+  var maxEnd=c.end||'';
+  var jobs=[];
+  ids.forEach(function(i){
+    var x=byId(i);if(!x)return;
+    var dv=ndev((x.act&&x.act.device)||x.dev);
+    if(dv){mergedAdd(dv);jobs.push(adm('suspend',dv))}
+    if((x.end||'')>maxEnd)maxEnd=x.end||'';
+    if(!c.phone&&x.phone)c.phone=x.phone;
+    if(!c.name&&x.name)c.name=x.name;
+    if(!c.act&&x.act)c.act=x.act;
+    if(!c.amount&&x.amount)c.amount=x.amount;
+  });
+  try{await Promise.all(jobs)}catch(e){}
+  if(maxEnd)c.end=maxEnd;
+  D=D.filter(function(x){return ids.indexOf(x.id)<0});
+  persist();quietBackup();$('mg').classList.remove('show');render();toast('اتدمجوا ✓');
+}
+
+/* ---------- عندي كود قديم ---------- */
+function parseMsg(txt){
+  var s=String(txt||'').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'');
+  var o={dev:'',code:'',phone:'',name:'',ver:''};
+  var mc=/(^|[^A-Za-z0-9])([A-Za-z2-9]{5})\s?-?\s?([A-Za-z2-9]{5})(?![A-Za-z0-9])(\.[A-Za-z0-9_.\-]+)?/.exec(s);
+  if(mc)o.code=(mc[2]+'-'+mc[3]).toUpperCase()+(mc[4]||'');
+  var dr='';
+  var m1=/(^|[^A-Za-z0-9])([A-Za-z2-9]{4})\s?-\s?([A-Za-z2-9]{4})(?![A-Za-z0-9])/.exec(s);
+  if(m1)dr=m1[2]+m1[3];
+  if(!dr){var m2=/كود\s*الجهاز[^A-Za-z0-9]{0,10}([A-Za-z2-9]{8})(?![A-Za-z0-9])/.exec(s);if(m2)dr=m2[1]}
+  if(!dr){var m3=/(^|[^A-Za-z0-9])([A-Za-z2-9]{8})(?![A-Za-z0-9])/.exec(s);if(m3)dr=m3[2]}
+  o.dev=dr.toUpperCase();
+  var mp=/(?:\+?20|0)?(1[0125]\d{8})/.exec(s.replace(/[^\d+]/g,' '));
+  if(mp)o.phone='0'+mp[1];
+  var mn=/الاسم[^\n:]*:\s*([^\n]+)/.exec(s);
+  if(mn)o.name=mn[1].replace(/\d{6,}/g,'').replace(/[·|]/g,' ').trim();
+  var mv=/النسخة[^\n:]*:\s*([^\n]+)/.exec(s);
+  if(mv)o.ver=mv[1].trim();
+  return o;
+}
+function ocFind(){
+  var p=parseMsg($('ocTxt').value);
+  var ph=normPhone(p.phone),dv=ndev(p.dev),cd=ndev(p.code);
+  var hits=[];
+  if(cd)hits=D.filter(function(c){return c.act&&(ndev(c.act.code||'')===cd||ndev(c.act.pw||'')===cd)});
+  if(!hits.length&&ph)hits=D.filter(function(c){return normPhone(c.phone)===ph});
+  if(!hits.length&&dv)hits=D.filter(function(c){return ndev(c.dev)===dv||(c.act&&ndev(c.act.u||'')===dv)});
+  if(!hits.length&&p.name)hits=D.filter(function(c){return (c.name||'').indexOf(p.name)>-1});
+  var box=$('ocRes');
+  var head='<div class="ocres"><div style="font-size:12.5px;color:#5b6678;margin-bottom:6px">من الرسالة: '
+    +(p.dev?('جهاز <b dir="ltr">'+esc(p.dev)+'</b> · '):'')
+    +(p.code?('كود <b dir="ltr">'+esc(p.code)+'</b> · '):'')
+    +(p.phone?('تليفون <b dir="ltr">'+esc(p.phone)+'</b>'):'')
+    +'</div>';
+  if(!hits.length){
+    box.innerHTML=head+'<b>مفيش عميل مطابق.</b><br><span style="color:#5b6678">جرّب رقم تليفونه، أو افتح «＋ عميل جديد» وفعّله على الجهاز الجديد.</span>'
+      +(p.dev?('<br><button class="ocbtn pri" onclick="ocActivate(\''+esc(p.dev)+'\')">فعّله على الجهاز ده</button>'):'')+'</div>';
+    return;
+  }
+  box.innerHTML=head+hits.slice(0,6).map(function(c){return ocCard(c,p)}).join('')+'</div>';
+}
+function ocCard(c,p){
+  var a=c.act||{},e=endOf(c),r=remDays(c),ph=(c.phone||'').replace(/\D/g,'');
+  if(ph.charAt(0)==='0')ph='2'+ph;
+  var stTxt=a.rev?'<b style="color:#a11a1a">موقوف</b>':(r!==null&&r<0?'<b style="color:#a11a1a">منتهي</b>':(r!==null?('باقي <b>'+nf(r)+'</b> يوم'):'<b>بلا انتهاء</b>'));
+  var newDev=ndev(p.dev),curDev=ndev(c.dev);
+  var canMove=!!newDev&&newDev!==curDev&&!a.rev&&(r===null||r>=0);
+  var b='';
+  if(canMove)b+='<button class="ocbtn pri" onclick="ocMove(\''+c.id+'\',\''+newDev+'\')">انقل على '+esc(newDev)+'</button>';
+  if(newDev&&newDev===curDev)b+='<span class="ocbtn" style="background:#eaf7ee;border-color:#bfe3c9;color:#1b6b2f">الجهاز ده هو نفسه ✓</span>';
+  if(ph)b+='<a class="ocbtn" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(loginMsg(c))+'">ابعتله بيانات الدخول</a>';
+  if(!a.rev&&(r===null||r>=0))b+='<button class="ocbtn" onclick="ocRenew(\''+c.id+'\')">جدّد</button>';
+  return '<div style="border-top:1px solid #e6ebf4;padding:9px 0 3px;margin-top:6px">'
+    +'<b>'+esc(c.name||'بدون اسم')+'</b> <span style="color:#5b6678">'+esc(c.phone||'')+'</span><br>'
+    +'<span style="font-size:12.5px">'+esc(PL[a.plan]||'—')+(e?(' · ينتهي '+dshort(e)):'')+' · '+stTxt+'</span><br>'
+    +'<span style="font-size:12.5px;color:#33415c">رقم حسابه <b dir="ltr">'+esc(a.u||'')+'</b>'+(a.pw?(' · كود <b dir="ltr">'+esc(a.pw)+'</b>'):'')+'</span><br>'
+    +'<span style="font-size:12.5px;color:#33415c">جهازه الحالي <b dir="ltr">'+esc(c.dev||'')+'</b></span>'
+    +'<div>'+b+'</div></div>';
+}
+async function ocMove(id,to){
+  var c=byId(id);if(!c)return;
+  var from=ndev((c.act&&c.act.device)||c.dev);
+  if(!confirm('نقل تفعيل «'+(c.name||'العميل')+'» على الجهاز '+to+'؟\nنفس الخطة ونفس تاريخ الانتهاء.'))return;
+  var j=await adm('move',to,{from:from});
+  if(!j)return;
+  if(!j.ok){toast(errMsg(j.reason)||'حصلت مشكلة');return}
+  c.dev=to;
+  var a=c.act||{};
+  c.act={device:to,code:j.record.code||a.code,plan:j.record.plan||a.plan,expires:j.record.expires||a.expires,
+         wm:j.record.wm||a.wm,at:a.at||today(),rev:false,n:j.record.n||a.n||'',p:j.record.p||a.p||'',
+         u:j.record.u||a.u||'',pw:j.record.pw||a.pw||'',prev:j.record.prev||a.prev||[]};
+  persist();quietBackup();render();ocFind();toast('اتنقل ✓');
+  syncNow(false);
+}
+function ocRenew(id){
+  var c=byId(id);if(!c)return;
+  $('oc').classList.remove('show');
+  openAct();
+  $('ad').value=c.dev||'';
+  $('an').value=c.name||'';
+  $('ap').value=c.phone||'';
+}
+function ocActivate(dev){
+  $('oc').classList.remove('show');
+  openAct();
+  $('ad').value=dev||'';
+  var p=parseMsg($('ocTxt').value);
+  if(p.phone)$('ap').value=p.phone;
+  if(p.name)$('an').value=p.name;
+}
+function openOldCode(){
+  if(!$('oc'))buildOC();
+  $('ocTxt').value='';$('ocRes').innerHTML='';
+  $('oc').classList.add('show');
+}
+function buildOC(){
+  var d=document.createElement('div');
+  d.className='modal';d.id='oc';
+  d.innerHTML='<div class="sheet">'
+   +'<h3>🔑 عندي كود قديم</h3>'
+   +'<div style="font-size:12.5px;color:#5b6678;line-height:1.7;margin:-4px 0 10px">الصق رسالة العميل زي ما وصلتك على واتساب، أو اكتب رقم تليفونه.</div>'
+   +'<textarea id="ocTxt" class="ocbox" placeholder="عندي كود قديم — محفظة المعلم&#10;كود الجهاز: 9ZYR-EPW6&#10;الكود القديم: NZPCN-7NFMH&#10;الاسم والتليفون: أ/ محمد 01000000000"></textarea>'
+   +'<div style="display:flex;gap:8px;margin-top:10px"><button class="go" style="flex:1" onclick="ocFind()">دوّر</button>'
+   +'<button onclick="document.getElementById(\'oc\').classList.remove(\'show\')">إغلاق</button></div>'
+   +'<div id="ocRes"></div></div>';
+  document.body.appendChild(d);
+}
+function buildMG(){
+  var d=document.createElement('div');
+  d.className='modal';d.id='mg';
+  d.innerHTML='<div class="sheet">'
+   +'<h3>🧩 دمج عملاء في «<span id="mgName"></span>»</h3>'
+   +'<div style="font-size:12.5px;color:#5b6678;line-height:1.7;margin:-4px 0 8px">علّم الصفوف اللي هي نفس العميل. المبلغ مش هيتجمع، وتفعيل الأجهزة التانية هيتوقف.</div>'
+   +'<div id="mgList" style="max-height:46vh;overflow:auto"></div>'
+   +'<div style="display:flex;gap:8px;margin-top:12px"><button class="go" style="flex:1" onclick="doMerge()">ادمج</button>'
+   +'<button onclick="document.getElementById(\'mg\').classList.remove(\'show\')">إغلاق</button></div></div>';
+  document.body.appendChild(d);
+}
+try{buildOC();buildMG()}catch(e){}
+try{drawClaims()}catch(e){}
+setTimeout(function(){try{drawClaims()}catch(e){}},1500);
+</script>
+
 </body>
 </html>
