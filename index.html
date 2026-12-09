@@ -155,7 +155,7 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 <body>
 <header><span>📒 سجل العملاء</span><span class="ptabs" id="ptabs"></span><span class="hb"><button class="add" onclick="openAct()">＋ عميل جديد</button><button onclick="openBk()">نسخة احتياطية</button></span></header>
 <div class="ban" id="ban"></div>
-<div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncNow(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
+<div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncAll(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
 <button class="ocgo" onclick="openOldCode()">🔑 عندي كود قديم — الصق رسالة العميل</button>
 <div class="stats">
  <div class="stat"><b id="sC">0</b><span>العملاء</span></div>
@@ -201,10 +201,15 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 </div></div>
 
 <div class="modal" id="sy"><div class="sheet">
- <h3>إعدادات المزامنة</h3>
+ <h3>إعدادات السيرفرات</h3>
  <label>رابط الـ Worker</label><input id="syU" dir="ltr" style="text-align:left" placeholder="https://xxxx.workers.dev" autocomplete="off" spellcheck="false">
  <label>السر</label><input id="syS" type="password" dir="ltr" style="text-align:left" autocomplete="off" spellcheck="false" placeholder="نفس السر بتاع أداة التفعيل">
  <p style="font-size:14px;color:#56637d;margin:8px 0 0">السر بيتحفظ على الجهاز ده بس. العملاء اللي بتفعّلهم من الأداة بيظهروا هنا لوحدهم.</p>
+ <div style="border-top:1px solid #dfe5ef;margin:14px 0 0;padding-top:6px">
+ <label>رابط سيرفر صوفيا</label><input id="spU" dir="ltr" style="text-align:left" placeholder="https://sophia-app.mr-oct-1987.workers.dev" autocomplete="off" spellcheck="false">
+ <label>توكن صوفيا</label><input id="spT" type="password" dir="ltr" style="text-align:left" autocomplete="off" spellcheck="false" placeholder="x-act-admin">
+ <p style="font-size:14px;color:#56637d;margin:8px 0 0">التوكن هو نفسه اللي في ملف أداة تفعيل صوفيا (سطر TOKEN). بيتحفظ على الجهاز ده بس.</p>
+ </div>
  <button class="save" onclick="saveSyn()">حفظ وزامن</button>
  <button class="cancel" onclick="closeM('sy')">إلغاء</button>
 </div></div>
@@ -229,7 +234,7 @@ var KEY='clients_v1',D=[],filt='all',editId=null,type='trial';
 var PRODS=[['all','الكل'],['wallet','محفظة المعلم'],['sophia','صوفيا آب']];
 var PROD=(function(){try{var v=localStorage.getItem('clients_prod');return v||'all'}catch(e){return 'all'}})();
 function pc(c){return c&&c.p==='sophia'?'sophia':'wallet'}
-function setProd(p){PROD=p;try{localStorage.setItem('clients_prod',p)}catch(e){}drawPTabs();render()}
+function setProd(p){PROD=p;try{localStorage.setItem('clients_prod',p)}catch(e){}drawPTabs();render();try{PROD==='sophia'?synSophiaLast():synLast()}catch(e){}}
 function drawPTabs(){var h=$('ptabs');if(!h)return;h.innerHTML=PRODS.map(function(x){return '<button class="'+(PROD==x[0]?'on':'')+'" onclick="setProd(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')}
 try{D=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){D=[]}
 function persist(){localStorage.setItem(KEY,JSON.stringify(D))}
@@ -297,13 +302,16 @@ function render(){
   +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
   +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
   +(c.act?'':'<button class="del" title="حذف" onclick="del(\''+c.id+'\')">🗑️</button>')+'</span></div>'
-  +(c.act?actRow(c,ph):'')
+  +(c.act?(pc(c)==='sophia'?spRow(c,ph):actRow(c,ph)):'')
   +'</div>'
- }).join(''):'<div class="empty">مفيش عملاء</div>';
+ }).join(''):(PROD==='sophia'&&!spReady()
+  ?'<div class="empty">لسه محطّتش توكن سيرفر صوفيا<br><br><button class="chip on" onclick="openSyn()">⚙️ حط التوكن</button></div>'
+  :'<div class="empty">مفيش عملاء</div>');
 }
-var PL={trial:'تجريبي',month:'شهر',year:'سنة',lifetime:'دائم'};
+var PL={trial:'تجريبي',month:'شهر',year:'سنة',lifetime:'دائم',m3:'٣ شهور',m6:'٦ شهور',stop:'موقوف'};
+var SPL={trial:'تجريبي',month:'شهر',m3:'٣ شهور',m6:'٦ شهور',year:'سنة',life:'دائم',stop:'موقوف'};
 function planLbl(c){
- var a=c.act||{},m=/^([TMYL])(\d*)$/i.exec(String(a.wm||'').split('.')[0]),fam={T:'trial',M:'month',Y:'year',L:'lifetime'};
+ var a=c.act||{};if(a.pn&&SPL[a.pn])return SPL[a.pn];m=/^([TMYL])(\d*)$/i.exec(String(a.wm||'').split('.')[0]),fam={T:'trial',M:'month',Y:'year',L:'lifetime'};
  if(m){var k=m[1].toUpperCase(),n=parseInt(m[2],10)||0;
   if(fam[k]===a.plan){
    if(k=='L')return 'دائم';
@@ -393,16 +401,22 @@ function setAP(p){
  d.innerHTML=h;$('adurBox').style.display=p=='lifetime'?'none':'block';
 }
 var actP='wallet',formP='wallet';
+function spOpts(){
+ return [['trial','تجربة ٣ أيام'],['month','شهر'],['m3','٣ شهور'],['m6','٦ شهور'],['year','سنة'],['life','مدى الحياة']]
+  .map(function(x){return '<option value="'+x[0]+'"'+(x[0]=='month'?' selected':'')+'>'+x[1]+'</option>'}).join('');
+}
 function setPA(p){
  actP=p;
  var bs=document.querySelectorAll('#asegP button');for(var i=0;i<bs.length;i++)bs[i].className=bs[i].getAttribute('data-p')==p?'on':'';
  var w=p=='wallet';
- $('adL').style.display=w?'block':'none';$('ad').style.display=w?'block':'none';
- $('apL').style.display=w?'block':'none';$('aseg').style.display=w?'flex':'none';
- $('adurBox').style.display=(w&&apl!='lifetime')?'block':'none';
- $('abtn').textContent=w?'تفعيل':'حفظ عميل صوفيا';
- $('abtn').onclick=w?doAct:sophiaAct;
- aMsg(w?'':'عميل صوفيا بيتفعّل من أداة تفعيل صوفيا. اكتب الاسم والتليفون (والكود لو معاك)، وبعدها تحدد نوع الاشتراك والمبلغ.',!w);
+ $('adL').style.display='block';$('ad').style.display='block';
+ $('adL').textContent=w?'كود الجهاز':'كود جهاز صوفيا';
+ $('apL').textContent=w?'الخطة':'خطة صوفيا';
+ $('aseg').style.display=w?'flex':'none';
+ if(w){setAP(apl)}else{$('adur').innerHTML=spOpts();$('adurBox').style.display='block'}
+ $('abtn').textContent=w?'تفعيل':'فعّل على صوفيا';
+ $('abtn').onclick=w?doAct:doSophiaAct;
+ aMsg(w?'':(spReady()?'التفعيل هيتم على سيرفر صوفيا مباشرة.':'محتاج توكن سيرفر صوفيا الأول — اضغط ⚙️ جنب المزامنة.'),!w&&spReady());
 }
 function sophiaAct(){
  var n=$('an').value.trim(),p=$('ap').value.trim(),dv=$('ad').value.trim();
@@ -462,6 +476,7 @@ function save(){
  var c={id:editId||('c'+Date.now()),name:n,phone:$('fp').value.trim(),dev:$('fdev').value.trim(),start:$('fd').value,type:type,end:type=='trial'?$('fe').value:'',amount:+$('fa').value||0,p:formP};
  if(editId){var old=D.filter(function(x){return x.id==editId})[0]||{};if(old.act)c.act=old.act;D=D.map(function(x){return x.id==editId?c:x})}else D.push(c);
  persist();closeM('m');render();
+ if(c.p==='sophia'&&c.act&&c.dev)try{spSet(c.dev,c.act.pn||'month',Number(c.act.expms)||Date.now(),c.name,c.phone)}catch(e){}
  autoBackup();
 }
 function del(id){if(confirm('تحذف العميل ده؟')){D=D.filter(function(x){return x.id!=id});persist();render()}}
@@ -559,10 +574,17 @@ function synLast(){
  if(iso(d)!==today())tm=dshort(iso(d))+' '+tm;
  synLine('آخر مزامنة '+tm+' • '+nf(l.n)+' جديد • '+nf(l.u)+' اتحدّث');
 }
-function openSyn(){$('syU').value=lg(SYU)||'https://orange-voice-a5a4.mr-oct-1987.workers.dev';$('syS').value=lg(SYS);$('sy').classList.add('show')}
+function openSyn(){$('syU').value=lg(SYU)||'https://orange-voice-a5a4.mr-oct-1987.workers.dev';$('syS').value=lg(SYS);$('spU').value=lg(SP_URL)||SP_DEF;$('spT').value=lg(SP_TOK);$('sy').classList.add('show')}
 function saveSyn(){
  try{localStorage.setItem(SYU,$('syU').value.trim().replace(/\/+$/,''));localStorage.setItem(SYS,$('syS').value.trim())}catch(e){}
- closeM('sy');syncNow(true);
+ try{
+  var su=($('spU').value||'').trim().replace(/\/+$/,'')||SP_DEF;
+  var tk=($('spT').value||'').trim();
+  var mq=/['"]([^'"]{6,})['"]/.exec(tk);if(mq)tk=mq[1];
+  tk=tk.replace(/^\s*(var\s+)?TOKEN\s*=\s*/i,'').replace(/['";\s]/g,'');
+  localStorage.setItem(SP_URL,su);localStorage.setItem(SP_TOK,tk);
+ }catch(e){}
+ closeM('sy');syncNow(true);if(spReady())syncSophia(true);
 }
 var MRG='clients_merged';
 function mergedList(){try{var a=JSON.parse(lg(MRG)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -579,8 +601,8 @@ function mergeAct(recs){
   var tr=r.plan==='trial',ty=tr?'trial':'perm',en=tr?(r.expires||''):'';
   /* v3.2: العميل بيتعرف برقم حسابه (u) الأول، والجهاز بعده */
   var uk=r.u?ndev(r.u):'';
-  var c=uk?D.filter(function(x){return x.act&&ndev(x.act.u||'')===uk})[0]:null;
-  if(!c)c=D.filter(function(x){return ndev(x.dev)===dv})[0];
+  var c=uk?D.filter(function(x){return x.act&&ndev(x.act.u||'')===uk&&pc(x)==='wallet'})[0]:null;
+  if(!c)c=D.filter(function(x){return ndev(x.dev)===dv&&pc(x)==='wallet'})[0];
   if(!c){
    D.push({id:'a'+dv+Date.now().toString(36),name:r.n||'',phone:r.p||'',dev:dv,start:r.at||t0,type:ty,end:en,amount:0,p:'wallet',act:r});n++;return;
   }
@@ -616,11 +638,167 @@ async function syncNow(manual){
   if(manual||m.n)toast(m.n?'اتضاف '+nf(m.n)+' عميل جديد':'المزامنة تمت ✓');
  }catch(e){syBusy=false;synLine('مفيش اتصال بالـ Worker',1)}
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-syAt>60000)syncNow(false)});
-synLast();syncNow(false);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-syAt>60000)syncNow(false);if(!document.hidden&&spReady()&&Date.now()-spAt>60000)syncSophia(false)});
+synLast();syncNow(false);if(spReady())syncSophia(false);
+/* ============ v3.4 — سيرفر صوفيا آب ============ */
+var SP_URL='sophia_url',SP_TOK='sophia_token',SP_DEF='https://sophia-app.mr-oct-1987.workers.dev';
+var SP_LIFE=4102444800000,spBusy=false,spAt=0;
+function spNorm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,14)}
+function spU(){return (lg(SP_URL)||SP_DEF).replace(/\/+$/,'')}
+function spT(){return lg(SP_TOK)}
+function spReady(){return !!spT()}
+function spApi(path,body,method){
+ if(!spT())return Promise.resolve({ok:false,reason:'no_token',d:{}});
+ return fetch(spU()+path,{method:method||(body?'POST':'GET'),
+   headers:{'content-type':'application/json','x-act-admin':spT()},
+   body:body?JSON.stringify(body):undefined})
+  .then(function(r){return r.json().then(function(d){return {ok:r.ok&&d&&d.ok!==false,status:r.status,d:d||{}}},
+    function(){return {ok:false,status:r.status,d:{error:'رد غير مفهوم ('+r.status+')'}}})})
+  .catch(function(){return {ok:false,status:0,d:{error:'مش قادر أوصل لسيرفر صوفيا'}}});
+}
+function spISO(ms){return ms?iso(new Date(Number(ms))):''}
+function spNext(from,plan){
+ if(plan==='life')return SP_LIFE;
+ if(plan==='trial')return from+3*864e5;
+ var d=new Date(from);
+ if(plan==='year')d.setFullYear(d.getFullYear()+1);
+ else if(plan==='m6')d.setMonth(d.getMonth()+6);
+ else if(plan==='m3')d.setMonth(d.getMonth()+3);
+ else d.setMonth(d.getMonth()+1);
+ return d.getTime();
+}
+function spRec(d){
+ var raw=String(d.plan||'trial'),life=raw==='life',stop=raw==='stop';
+ var plan=life?'lifetime':((raw==='m3'||raw==='m6')?'month':raw);
+ var exp=life?'':spISO(d.expiresAt);
+ var code=spNorm(d.code);
+ return {id:'sp'+code,name:d.name||'',phone:d.phone||'',dev:code,start:spISO(d.at)||today(),
+  type:raw==='trial'?'trial':'perm',end:raw==='trial'?exp:'',amount:0,p:'sophia',
+  act:{device:code,code:code,plan:plan,pn:raw,expires:exp,expms:Number(d.expiresAt)||0,at:spISO(d.at),rev:stop,n:d.name||'',p:d.phone||''}};
+}
+function mergeSophia(list){
+ var n=0,u=0;
+ (list||[]).forEach(function(d){
+  if(!d||!d.code)return;
+  var r=spRec(d),cur=D.filter(function(x){return pc(x)==='sophia'&&spNorm(x.dev)===r.dev})[0];
+  if(!cur){D.push(r);n++;return}
+  var ch=false;
+  if(r.name&&cur.name!==r.name){cur.name=r.name;ch=true}
+  if(r.phone&&cur.phone!==r.phone){cur.phone=r.phone;ch=true}
+  if(cur.type!==r.type){cur.type=r.type;ch=true}
+  if((cur.end||'')!==(r.end||'')){cur.end=r.end;ch=true}
+  if(JSON.stringify(cur.act||null)!==JSON.stringify(r.act)){cur.act=r.act;ch=true}
+  if(ch)u++;
+ });
+ return {n:n,u:u};
+}
+function synSophiaLast(){
+ if(!spReady()){synLine('صوفيا: محتاج التوكن — اضغط ⚙️');return}
+ var l;try{l=JSON.parse(lg('sophia_last')||'null')}catch(e){}
+ if(!l){synLine('صوفيا: لسه مفيش مزامنة');return}
+ var d=new Date(l.t),tm=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+ if(iso(d)!==today())tm=dshort(iso(d))+' '+tm;
+ synLine('صوفيا: آخر مزامنة '+tm+' • '+nf(l.c)+' جهاز • '+nf(l.n)+' جديد • '+nf(l.u)+' اتحدّث');
+}
+async function syncSophia(manual){
+ if(!spReady()){if(manual)openSyn();return}
+ if(spBusy)return;
+ spBusy=true;spAt=Date.now();
+ if(PROD==='sophia')synLine('بجيب أجهزة صوفيا…');
+ var r=await spApi('/api/act/list');
+ spBusy=false;
+ if(!r.ok){
+  var m=(r.status===401||r.status===403)?'توكن صوفيا غلط — اتأكد منه من ⚙️':((r.d&&r.d.error)||'سيرفر صوفيا مردّش');
+  if(PROD==='sophia')synLine(m,1);
+  if(manual)toast(m);
+  return;
+ }
+ var devs=Array.isArray(r.d.devices)?r.d.devices:[];
+ var mm=mergeSophia(devs);
+ var live={};devs.forEach(function(d){if(d&&d.code)live[spNorm(d.code)]=1});
+ var gone=D.filter(function(x){return pc(x)==='sophia'&&x.act&&!live[spNorm(x.dev)]}).length;
+ if(gone)D=D.filter(function(x){return !(pc(x)==='sophia'&&x.act&&!live[spNorm(x.dev)])});
+ if(mm.n||mm.u||gone){persist();quietBackup()}
+ try{localStorage.setItem('sophia_last',JSON.stringify({t:Date.now(),n:mm.n,u:mm.u,c:devs.length}))}catch(e){}
+ render();
+ if(PROD==='sophia')synSophiaLast();
+ if(manual)toast(mm.n?('اتضاف '+nf(mm.n)+' عميل صوفيا'):'صوفيا اتزامنت ✓');
+}
+function syncAll(manual){if(PROD==='sophia')return syncSophia(manual);return syncNow(manual)}
+async function spSet(code,plan,expms,name,phone){
+ var b={code:spNorm(code),plan:plan,expires_at:expms};
+ if(name!=null)b.name=name;
+ if(phone!=null)b.phone=phone;
+ return spApi('/api/act/set',b);
+}
+async function spExtend(id,kind){
+ var c=byId(id);if(!c||!c.act||rowBusy[id])return;
+ var cur=Number(c.act.expms||0),from=cur>Date.now()?cur:Date.now();
+ rowBusy[id]=1;
+ var r=await spSet(c.act.device||c.dev,kind,spNext(from,kind),c.name,c.phone);
+ delete rowBusy[id];
+ if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أمدد');return}
+ toast('اتمدد ✓');syncSophia(false);
+}
+async function spStop(id){
+ var c=byId(id);if(!c||!c.act||rowBusy[id])return;
+ if(!confirm('توقف اشتراك «'+(c.name||'العميل')+'» على صوفيا؟'))return;
+ rowBusy[id]=1;
+ var r=await spSet(c.act.device||c.dev,'stop',Date.now()-1000,c.name,c.phone);
+ delete rowBusy[id];
+ if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أوقف');return}
+ toast('اتوقف ✓');syncSophia(false);
+}
+async function spResume(id){
+ var c=byId(id);if(!c||!c.act||rowBusy[id])return;
+ var pn=(c.act.pn&&c.act.pn!=='stop')?c.act.pn:'month';
+ rowBusy[id]=1;
+ var r=await spSet(c.act.device||c.dev,pn,spNext(Date.now(),pn),c.name,c.phone);
+ delete rowBusy[id];
+ if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أرجّعه');return}
+ toast('اتفعّل تاني ✓');syncSophia(false);
+}
+async function spDel(id){
+ var c=byId(id);if(!c||rowBusy[id])return;
+ if(!confirm('حذف «'+(c.name||'العميل')+'» من سيرفر صوفيا؟\nهيتمسح تفعيله، والجهاز هيتقفل عند أول فتح.'))return;
+ rowBusy[id]=1;
+ var r=await spApi('/api/act/del',{code:spNorm(c.act.device||c.dev)});
+ delete rowBusy[id];
+ if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أحذف');return}
+ D=D.filter(function(x){return x.id!=id});persist();quietBackup();render();toast('اتحذف من صوفيا ✓');
+}
+function spRow(c,ph){
+ var a=c.act||{},e=endOf(c),rev=!!a.rev;
+ var t='أهلاً '+(c.name?('أ/ '+c.name):'')+'،\nاشتراكك في صوفيا آب: '+(SPL[a.pn]||'—')+(e?(' لحد '+dshort(e)):'')+'\nكود جهازك: '+(a.code||c.dev);
+ return '<div class="acts2">'
+  +(c.start?'<span class="dt">بداية '+dshort(c.start)+'</span>':'')
+  +'<span class="dt">'+(e?'ينتهي '+dshort(e):(a.plan==='lifetime'?'بلا انتهاء':''))+'</span>'
+  +'<button onclick="spExtend(\''+c.id+'\',\'month\')">＋ شهر</button>'
+  +'<button onclick="spExtend(\''+c.id+'\',\'year\')">＋ سنة</button>'
+  +(rev?'<button onclick="spResume(\''+c.id+'\')">▶ رجّع التفعيل</button>':'<button class="rs" onclick="spStop(\''+c.id+'\')">⏸ إيقاف</button>')
+  +(ph?'<a class="wa2" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(t)+'">💬 رسالة</a>':'')
+  +'<button class="dl" onclick="spDel(\''+c.id+'\')">🗑️ حذف</button></div>';
+}
+async function doSophiaAct(){
+ var n=$('an').value.trim(),p=$('ap').value.trim(),dv=spNorm($('ad').value),plan=$('adur').value||'month';
+ if(!n){aMsg('اكتب الاسم');return}
+ if(!/^[A-Z0-9]{6,10}$/.test(dv)){aMsg('كود الجهاز لازم ٨ حروف/أرقام زي LCGXKHZN');return}
+ if(!spReady()){aMsg('محتاج توكن سيرفر صوفيا — من ⚙️ جنب المزامنة');return}
+ aMsg('');$('abtn').disabled=true;
+ var r=await spSet(dv,plan,spNext(Date.now(),plan),n,p);
+ $('abtn').disabled=false;
+ if(!r.ok){aMsg((r.d&&r.d.error)||'مش قادر أفعّل على صوفيا');return}
+ closeM('act');toast('اتفعّل على صوفيا ✓');
+ await syncSophia(false);
+ var c=D.filter(function(x){return pc(x)==='sophia'&&spNorm(x.dev)===dv})[0];
+ if(c){if(n)c.name=n;if(p)c.phone=p;persist();render()}
+}
+/* boot: أول تحميل */
+setTimeout(function(){try{if(spReady())syncSophia(false);else if(PROD==='sophia'){render();synSophiaLast()}}catch(e){}},0);
+
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
-<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.3</div>
+<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.4</div>
 
 <script id="v4block">
 /* v3.2 — «عندي كود قديم» + طلبات الاسترجاع + دمج العملاء (v3.3: تبويبات المنتجات فوق)
