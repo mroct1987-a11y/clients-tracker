@@ -158,12 +158,19 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 .ocres b{color:#14284b}
 .ocbtn{display:inline-block;margin:6px 4px 0 0;font-size:13px;font-weight:700;border:1px solid #c5ccd6;border-radius:10px;padding:9px 12px;background:#fff;color:#14284b;text-decoration:none}
 .ocbtn.pri{background:#1b6b2f;border-color:#1b6b2f;color:#fff}
+.stale{display:none;margin:8px 10px 0;padding:10px 12px;border:1.4px solid #E7B3A9;border-radius:12px;background:#FDECEA;color:#8C2B1E}
+.stale .t{font-size:13px;font-weight:700;line-height:1.7}
+.stale .s{font-size:11.5px;color:#A2584B;margin-top:3px;line-height:1.7}
+.stale button{margin-top:8px;font-size:12.5px;font-weight:700;border:1px solid #E7B3A9;background:#fff;color:#8C2B1E;border-radius:9px;padding:7px 11px}
+.syn.err{background:#FDECEA;border-color:#E7B3A9}
+.syn.err .st{color:#8C2B1E;font-weight:700}
 </style>
 </head>
 <body>
 <header><span>📒 سجل العملاء</span><span class="ptabs" id="ptabs"></span><span class="hb"><button class="add" onclick="openAct()">＋ عميل جديد</button><button onclick="openBk()">نسخة احتياطية</button></span></header>
 <div class="ban" id="ban"></div>
 <div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncAll(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
+<div class="stale" id="stale"></div>
 <button class="ocgo" onclick="openOldCode()">🔑 عندي كود قديم — الصق رسالة العميل</button>
 <div class="stats">
  <div class="stat"><b id="sC">0</b><span id="sCl">العملاء</span></div>
@@ -281,6 +288,22 @@ function copyFallback(v,done){
   document.body.appendChild(t);t.select();t.setSelectionRange(0,v.length);var ok=document.execCommand('copy');t.remove();
   if(ok)done();else alert('انسخ الكود يدوي:\n'+v)}catch(e){alert('انسخ الكود يدوي:\n'+v)}
 }
+function cardHtml(c){
+  var ce=isApp(PROD)?entOf(c,PROD):null;
+  var s=ce?mapCls(entSt(ce)):st(c);
+  var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
+  var dev=c.dev?'<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\')">'+CPY_SVG+'</button></span>':'';
+  return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+(c.name?esc(c.name):'بدون اسم')+'</span>'+(PROD=='all'&&!c.ents?'<span class="ptag">'+(pc(c)=='sophia'?'صوفيا':'محفظة')+'</span>':'')+dev+'</span>'
+  +'<span class="ph">'+esc(c.phone)+'</span>'
+  +'<span class="tag">'+(ce?(PL[ce.plan]||NAMES[s]):((c.act&&(s=='trial'||s=='perm'))?(planLbl(c)||NAMES[s]):NAMES[s]))+'</span>'+(((ce&&ce.status==='stopped')||(c.act&&c.act.rev))?'<span class="tag sus">موقوف</span>':'')
+  +'<span class="amt">'+nf(c.amount)+' ج</span>'
+  +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
+  +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
+  +(c.act?'':'<button class="del" title="حذف" onclick="del(\''+c.id+'\')">🗑️</button>')+'</span></div>'
+  +appsChips(c)+rowActions(c,ph)
+  +'</div>'
+}
+
 function render(){
  drawPTabs();drawChips();banner();
  var q=$('q').value.trim().toLowerCase(),nq=norm(q),tot=0,tr=0;
@@ -289,7 +312,8 @@ function render(){
  var hid=ALL.length-V.length;
  V.forEach(function(c){tot+=+c.amount||0;var s=st(c);if(isTr(c)&&(s=='trial'||s=='soon'))tr++});
  $('sC').textContent=nf(V.length);$('sP').textContent=nf(tot);$('sT').textContent=nf(tr);
- var sl=$('sCl');if(sl)sl.textContent='العملاء'+(hid?(' · مخفي '+nf(hid)):'');
+ var _s8=spStateGet();
+ var sl=$('sCl');if(sl)sl.textContent='العملاء'+(hid?(' · مخفي '+nf(hid)):'')+((_s8&&_s8.ok===false)?' · نسخة محفوظة':'');
  var L=V.filter(function(c){
   var ce=isApp(PROD)?entOf(c,PROD):null;
   var s=ce?mapCls(entSt(ce)):st(c);
@@ -308,23 +332,15 @@ function render(){
  if(so=='name')L.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
  else if(so=='old')L.sort(function(a,b){return (a.start>b.start?1:a.start<b.start?-1:(a.id>b.id?1:-1))});
  else L.sort(function(a,b){return (b.start>a.start?1:b.start<a.start?-1:(b.id>a.id?1:-1))});
- $('list').innerHTML=L.length?L.map(function(c){
-  var ce=isApp(PROD)?entOf(c,PROD):null;
-  var s=ce?mapCls(entSt(ce)):st(c);
-  var ph=(c.phone||'').replace(/\D/g,''); if(ph.charAt(0)=='0')ph='2'+ph;
-  var dev=c.dev?'<span class="cdc"><i>جهاز</i><b>'+esc(c.dev)+'</b><button title="نسخ كود الجهاز" onclick="copyC(\''+c.id+'\')">'+CPY_SVG+'</button></span>':'';
-  return '<div class="card '+s+'"><div class="row'+(dev?' hasdev':'')+'"><span class="nmg"><span class="nm">'+(c.name?esc(c.name):'بدون اسم')+'</span>'+(PROD=='all'&&!c.ents?'<span class="ptag">'+(pc(c)=='sophia'?'صوفيا':'محفظة')+'</span>':'')+dev+'</span>'
-  +'<span class="ph">'+esc(c.phone)+'</span>'
-  +'<span class="tag">'+(ce?(PL[ce.plan]||NAMES[s]):((c.act&&(s=='trial'||s=='perm'))?(planLbl(c)||NAMES[s]):NAMES[s]))+'</span>'+(((ce&&ce.status==='stopped')||(c.act&&c.act.rev))?'<span class="tag sus">موقوف</span>':'')
-  +'<span class="amt">'+nf(c.amount)+' ج</span>'
-  +'<span class="acts"><button title="تعديل" onclick="openForm(\''+c.id+'\')">✏️</button>'
-  +(ph?'<a class="wa" title="واتساب" href="https://wa.me/'+ph+'" target="_blank">'+WA_SVG+'</a>':'')
-  +(c.act?'':'<button class="del" title="حذف" onclick="del(\''+c.id+'\')">🗑️</button>')+'</span></div>'
-  +appsChips(c)+rowActions(c,ph)
-  +'</div>'
- }).join(''):(PROD==='sophia'&&!spReady()
+ var _h='',_bad=0;
+ L.forEach(function(c){try{_h+=cardHtml(c)}catch(e){_bad++}});
+ if(_bad)_h+='<div class="empty">⚠ '+nf(_bad)+' عميل مش قادرين يتعرضوا — فيهم بيانات ناقصة</div>';
+ var _st=spStateGet();
+ $('list').innerHTML=_h?_h:(PROD==='sophia'&&!spReady()
   ?'<div class="empty">لسه محطّتش توكن سيرفر صوفيا<br><br><button class="chip on" onclick="openSyn()">⚙️ حط التوكن</button></div>'
-  :'<div class="empty">مفيش عملاء</div>');
+  :(_st&&_st.ok===false
+    ?'<div class="empty">مفيش بيانات على الجهاز، ومش قادر أجيب من السيرفر<br><b>'+esc(_st.msg)+'</b><br><br><button class="chip on" onclick="openSyn()">⚙️ الإعدادات</button></div>'
+    :'<div class="empty">مفيش عملاء</div>'));
 }
 var PL={trial:'تجريبي',month:'شهر',year:'سنة',lifetime:'دائم',m3:'٣ شهور',m6:'٦ شهور',stop:'موقوف'};
 var SPL={trial:'تجريبي',month:'شهر',m3:'٣ شهور',m6:'٦ شهور',year:'سنة',life:'دائم',stop:'موقوف'};
@@ -591,7 +607,45 @@ render();
 var SYU='clients_sync_url',SYS='clients_sync_secret',SYL='clients_sync_last',syBusy=false,syAt=0;
 function ndev(s){return String(s||'').toUpperCase().replace(/[^A-Z2-9]/g,'')}
 function lg(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+var SP_URL='sophia_url',SP_TOK='sophia_token',SP_DEF='https://sophia-app.mr-oct-1987.workers.dev';
 function synLine(t,err){var e=$('syn');$('synT').textContent=t;e.className='syn'+(err?' err':'')+(syBusy?' busy':'')}
+/* v3.8 — حالة مزامنة صوفيا: الشاشة لازم تقول سبب الفشل، ومتعرضش أرقام قديمة كأنها حقيقية */
+var SPST='sp_sync_state';
+function spStateGet(){try{var o=JSON.parse(lg(SPST)||'null');return (o&&typeof o.ok==='boolean')?o:null}catch(e){return null}}
+function spStateSet(ok,msg){
+ var prev=spStateGet()||{},lastOk=(ok?Date.now():(prev.lastOk||0));
+ var o={ok:!!ok,msg:msg||'',t:Date.now(),lastOk:lastOk};
+ try{localStorage.setItem(SPST,JSON.stringify(o))}catch(e){}
+ paintSync();
+}
+function spReason(r){
+ var st=Number(r&&r.status||0);
+ if(st===0)return 'مفيش اتصال بالسيرفر — اتأكد من النت';
+ if(st===401||st===403)return 'توكن صوفيا غلط — الصقه تاني من ⚙️';
+ if(st===404)return 'الرابط غلط — النداء رايح على '+spU();
+ if(r&&r.d&&r.d.error)return String(r.d.error);
+ return 'السيرفر رد بكود '+st;
+}
+function tmn(ms){try{return new Date(ms).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}catch(e){return ''}}
+function paintSync(){
+ var s=spStateGet(),bad=!!(s&&s.ok===false);
+ var bar=$('syn');
+ if(!spReady()){synLine('محتاج توكن صوفيا — اضغط ⚙️',1)}
+ else if(bad){synLine('فشلت المزامنة: '+s.msg,1)}
+ else if(s&&s.ok){synLine('آخر مزامنة صوفيا '+tmn(s.t)+' ✓')}
+ else {synLine('جاري المزامنة…')}
+ var sl=$('sCl');
+ if(sl){var _t=sl.textContent.replace(' · نسخة محفوظة','');sl.textContent=bad?(_t+' · نسخة محفوظة'):_t}
+ var b=$('stale');
+ if(b){
+  if(bad){
+   var lo=s.lastOk?(' — آخر مزامنة ناجحة '+dshort(iso(new Date(s.lastOk)))+' '+tmn(s.lastOk)):'';
+   b.style.display='block';
+   b.innerHTML='<div class="t">⚠ '+esc(s.msg)+'</div><div class="s">اللي شايفه من آخر نسخة محفوظة على الجهاز'+esc(lo)+'</div>'+
+     '<button onclick="openSyn()">⚙️ افتح الإعدادات</button> <button onclick="syncAll(true)">🔄 جرّب تاني</button>';
+  } else {b.style.display='none';b.innerHTML=''}
+ }
+}
 function synLast(){
  var l;try{l=JSON.parse(lg(SYL)||'null')}catch(e){}
  if(!l){synLine(lg(SYS)&&lg(SYU)?'لسه مفيش مزامنة':'المزامنة مش متظبطة — اضغط ⚙️');return}
@@ -599,17 +653,22 @@ function synLast(){
  if(iso(d)!==today())tm=dshort(iso(d))+' '+tm;
  synLine('آخر مزامنة '+tm+' • '+nf(l.n)+' جديد • '+nf(l.u)+' اتحدّث');
 }
-function openSyn(){$('syU').value=lg(SYU)||'https://orange-voice-a5a4.mr-oct-1987.workers.dev';$('syS').value=lg(SYS);$('spU').value=lg(SP_URL)||SP_DEF;$('spT').value=lg(SP_TOK);$('sy').classList.add('show')}
+function openSyn(){$('syU').value=lg(SYU)||'https://orange-voice-a5a4.mr-oct-1987.workers.dev';$('syS').value=lg(SYS);$('spU').value=spU();$('spT').value=(function(){var t=lg(SP_TOK);return (t==='undefined'||t==='null')?'':t})();$('sy').classList.add('show')}
 function saveSyn(){
- try{localStorage.setItem(SYU,$('syU').value.trim().replace(/\/+$/,''));localStorage.setItem(SYS,$('syS').value.trim())}catch(e){}
+ var wu=($('syU').value||'').trim().replace(/\/+$/,'');
+ var su0=($('spU').value||'').trim().replace(/\/+$/,'');
+ if(wu&&!okUrl(wu)){alert('رابط سيرفر المحفظة لازم يبدأ بـ https:// ويكون دومين صح.\nمثال: https://orange-voice-a5a4.mr-oct-1987.workers.dev');return}
+ if(su0&&!okUrl(su0)){alert('رابط سيرفر صوفيا لازم يبدأ بـ https:// ويكون دومين صح.\nمثال: '+SP_DEF);$('spU').value=SP_DEF;return}
+ var su=okUrl(su0)?su0:SP_DEF;
+ var tk=($('spT').value||'').trim();
+ var mq=/['"]([^'"]{6,})['"]/.exec(tk);if(mq)tk=mq[1];
+ tk=tk.replace(/^\s*(var\s+)?TOKEN\s*=\s*/i,'').replace(/['";\s]/g,'');
+ if(tk==='undefined'||tk==='null')tk='';
  try{
-  var su=($('spU').value||'').trim().replace(/\/+$/,'')||SP_DEF;
-  var tk=($('spT').value||'').trim();
-  var mq=/['"]([^'"]{6,})['"]/.exec(tk);if(mq)tk=mq[1];
-  tk=tk.replace(/^\s*(var\s+)?TOKEN\s*=\s*/i,'').replace(/['";\s]/g,'');
+  localStorage.setItem(SYU,wu);localStorage.setItem(SYS,$('syS').value.trim());
   localStorage.setItem(SP_URL,su);localStorage.setItem(SP_TOK,tk);
  }catch(e){}
- closeM('sy');syncNow(true);if(spReady())syncSophia(true);
+ closeM('sy');syncNow(true);if(spReady()){try{entSyncApps()}catch(e){}syncSophia(true);syncEnt(true)}
 }
 var MRG='clients_merged';
 function mergedList(){try{var a=JSON.parse(lg(MRG)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -648,7 +707,7 @@ function quietBackup(){
 }
 async function syncNow(manual){
  var u=lg(SYU).replace(/\/+$/,''),s=lg(SYS);
- if(!u||!s){if(manual)openSyn();else synLast();return}
+ if(!u||!s){if(manual)openSyn();else paintSync();return}
  if(syBusy)return;
  syBusy=true;syAt=Date.now();synLine('جاري المزامنة…');
  try{
@@ -659,17 +718,18 @@ async function syncNow(manual){
   var m=mergeAct(Array.isArray(j.records)?j.records:[]);
   if(m.n||m.u){persist();quietBackup()}
   try{localStorage.setItem(SYL,JSON.stringify({t:Date.now(),n:m.n,u:m.u}))}catch(e){}
-  syBusy=false;render();try{drawClaims()}catch(e){};synLast();
+  syBusy=false;render();try{drawClaims()}catch(e){};paintSync();
   if(manual||m.n)toast(m.n?'اتضاف '+nf(m.n)+' عميل جديد':'المزامنة تمت ✓');
  }catch(e){syBusy=false;synLine('مفيش اتصال بالـ Worker',1)}
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-syAt>60000)syncNow(false);if(!document.hidden&&spReady()&&Date.now()-spAt>60000){syncSophia(false);syncEnt(false)}});
-synLast();syncNow(false);if(spReady()){try{entSyncApps()}catch(e){}syncSophia(false);syncEnt(false)}
+paintSync();syncNow(false);if(spReady()){try{entSyncApps()}catch(e){}syncSophia(false);syncEnt(false)}
 /* ============ v3.4 — سيرفر صوفيا آب ============ */
-var SP_URL='sophia_url',SP_TOK='sophia_token',SP_DEF='https://sophia-app.mr-oct-1987.workers.dev';
+try{if(lg(SP_URL)&&!okUrl(lg(SP_URL)))localStorage.removeItem(SP_URL);if(lg(SYU)&&!okUrl(lg(SYU)))localStorage.removeItem(SYU);var __tk=lg(SP_TOK);if(__tk==='undefined'||__tk==='null')localStorage.removeItem(SP_TOK)}catch(e){}
 var SP_LIFE=4102444800000,spBusy=false,spAt=0;
 function spNorm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,14)}
-function spU(){return (lg(SP_URL)||SP_DEF).replace(/\/+$/,'')}
+function okUrl(u){return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(String(u||'').trim())}
+function spU(){var v=String(lg(SP_URL)||'').trim().replace(/\/+$/,'');return okUrl(v)?v:SP_DEF}
 function spT(){return lg(SP_TOK)}
 function spReady(){return !!spT()}
 function spApi(path,body,method){
@@ -844,12 +904,17 @@ function inTab(c,p){
 }
 async function entSyncApps(){
  var r=await spApi('/api/ent/apps');
- if(r.ok&&Array.isArray(r.d.apps)&&r.d.apps.length){APPS=r.d.apps;buildProds();}
+ if(r.ok&&Array.isArray(r.d.apps)&&r.d.apps.length){
+  /* v3.8: لو السيرفر رجّع أسماء بس بدل كائنات، نبنيها بدل ما التابات تطلع undefined */
+  APPS=r.d.apps.map(function(a){return (typeof a==='string')?{app:a,label:(ALAB[a]||a),ver:'',code:0}:a}).filter(function(a){return a&&a.app});
+  buildProds();
+ }
 }
 async function syncEnt(manual){
  if(!spReady())return;
  var r=await spApi('/api/ent/list');
- if(!r.ok){if(manual)toast((r.d&&r.d.error)||'مش قادر أجيب التطبيقات');return}
+ if(!r.ok){spStateSet(false,spReason(r));try{render()}catch(e){}if(manual)toast((r.d&&r.d.error)||'مش قادر أجيب التطبيقات');return}
+ spStateSet(true);
  var devs=Array.isArray(r.d.devices)?r.d.devices:[],n=0,u=0;
  devs.forEach(function(d){
   var code=spNorm(d.code);if(!code)return;
@@ -980,7 +1045,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.
 /* v3.5: مزامنة أولى بعد ما كل المتغيرات اتهيّأت (قبل كده كان spReady() بيفشل في أول تحميل) */
 setTimeout(function(){try{if(spReady()){entSyncApps();syncSophia(false);syncEnt(false)}}catch(e){}},60);
 </script>
-<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.6</div>
+<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.8</div>
 
 <script id="v4block">
 /* v3.2 — «عندي كود قديم» + طلبات الاسترجاع + دمج العملاء (v3.3: تبويبات المنتجات فوق)
