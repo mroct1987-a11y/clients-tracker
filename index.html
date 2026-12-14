@@ -166,11 +166,11 @@ label{display:block;margin:10px 0 4px;font-size:15px}
 <div class="syn" id="syn"><span class="st" id="synT">المزامنة مش متظبطة</span><button class="go" id="synB" onclick="syncAll(true)">🔄 مزامنة</button><button title="إعدادات المزامنة" onclick="openSyn()">⚙️</button></div>
 <button class="ocgo" onclick="openOldCode()">🔑 عندي كود قديم — الصق رسالة العميل</button>
 <div class="stats">
- <div class="stat"><b id="sC">0</b><span>العملاء</span></div>
+ <div class="stat"><b id="sC">0</b><span id="sCl">العملاء</span></div>
  <div class="stat"><b id="sP">0</b><span>إجمالي المدفوع</span></div>
  <div class="stat"><b id="sT">0</b><span>تجريبي شغال</span></div>
 </div>
-<div class="tbar"><div class="chips" id="chips"></div><div class="tools"><input id="q" placeholder="اسم أو رقم أو كود" oninput="render()" style="display:none"><button class="ib" id="sbtn" title="بحث" onclick="toggleSearch()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><circle cx="10" cy="10" r="6.500"/><path d="M15 15l6 6"/></svg></button><select id="srt" onchange="render()"><option value="name">الاسم</option><option value="old">الأقدم</option><option value="new">الأحدث</option></select></div></div>
+<div class="tbar"><button class="chip" id="trBtn" style="flex:none" onclick="togTr()">إظهار التجريبي</button><div class="chips" id="chips"></div><div class="tools"><input id="q" placeholder="اسم أو رقم أو كود" oninput="render()" style="display:none"><button class="ib" id="sbtn" title="بحث" onclick="toggleSearch()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><circle cx="10" cy="10" r="6.500"/><path d="M15 15l6 6"/></svg></button><select id="srt" onchange="render()"><option value="name">الاسم</option><option value="old">الأقدم</option><option value="new">الأحدث</option></select></div></div>
 <div class="list" id="list"></div>
 
 <div class="modal" id="m"><div class="sheet">
@@ -262,7 +262,12 @@ function st(c){
 }
 var NAMES={perm:'دائم',trial:'تجريبي',soon:'ينتهي قريب',exp:'منتهي'};
 var CH=[['all','الكل'],['due','محتاج متابعة'],['trial','تجريبي'],['month','شهر'],['year','سنة'],['perm','دائم'],['exp','منتهي']];
-function drawChips(){$('chips').innerHTML=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('');var on=$('chips').querySelector('.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}
+function drawChips(){var h=CH.map(function(c){return '<button class="chip '+(filt==c[0]?'on':'')+'" onclick="filt=\''+c[0]+'\';render()">'+c[1]+'</button>'}).join('');
+ $('chips').innerHTML=h;
+ var tb=$('trBtn');if(tb){tb.className='chip'+(showTr?' on':'');tb.textContent=showTr?'إخفاء التجريبي':'إظهار التجريبي';tb.style.flex='none'}
+ var on=$('chips').querySelector('.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}
+var showTr=(function(){try{return localStorage.getItem('show_trial')==='1'}catch(e){return false}})();
+function togTr(){showTr=!showTr;try{localStorage.setItem('show_trial',showTr?'1':'0')}catch(e){}render()}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
 function norm(s){return String(s||'').toLowerCase().replace(/[\s\-.()\/+_]/g,'')}
 function copyC(id){var c=D.filter(function(x){return x.id==id})[0];if(!c)return;if(c.dev)copyText(c.dev)}
@@ -279,9 +284,12 @@ function copyFallback(v,done){
 function render(){
  drawPTabs();drawChips();banner();
  var q=$('q').value.trim().toLowerCase(),nq=norm(q),tot=0,tr=0;
- var V=D.filter(function(c){return inTab(c,PROD)});
+ var ALL=D.filter(function(c){return inTab(c,PROD)});
+ var V=ALL.filter(function(c){return showTr||!hideTrial(c)});
+ var hid=ALL.length-V.length;
  V.forEach(function(c){tot+=+c.amount||0;var s=st(c);if(isTr(c)&&(s=='trial'||s=='soon'))tr++});
  $('sC').textContent=nf(V.length);$('sP').textContent=nf(tot);$('sT').textContent=nf(tr);
+ var sl=$('sCl');if(sl)sl.textContent='العملاء'+(hid?(' · مخفي '+nf(hid)):'');
  var L=V.filter(function(c){
   var ce=isApp(PROD)?entOf(c,PROD):null;
   var s=ce?mapCls(entSt(ce)):st(c);
@@ -542,7 +550,14 @@ function importData(el){
 
 function counts(){
  var r={exp:0,today:0,tom:0};
- D.forEach(function(c){var e=endOf(c);if(!e)return;var l=dd(today(),e);if(l<0)r.exp++;else if(l==0)r.today++;else if(l==1)r.tom++});
+ D.forEach(function(c){
+  if(!showTr&&isDeadTrial(c))return;
+  var dates=[];
+  if(c.ents&&Object.keys(c.ents).length){
+   Object.keys(c.ents).forEach(function(k){var e=c.ents[k];if(e&&e.expms&&e.status!=='stopped')dates.push(iso(new Date(Number(e.expms))))});
+  }else{var e0=endOf(c);if(e0)dates.push(e0)}
+  dates.forEach(function(e){var l=dd(today(),e);if(l<0)r.exp++;else if(l==0)r.today++;else if(l==1)r.tom++});
+ });
  return r;
 }
 function msg(r){
@@ -806,7 +821,7 @@ function mapCls(s){return s==='ok'?'perm':(s==='sus'?'exp':(s==='perm'?'perm':s)
 function entTxt(e){var ms=Number(e&&e.expms)||0;return ms?dshort(iso(new Date(ms))):'بلا انتهاء'}
 function buildProds(){
  var p=[['all','الكل'],['wallet','محفظة المعلم']];
- (APPS||[]).forEach(function(a){if(a.app==='hesaty')return;p.push([a.app,ALAB[a.app]||a.label||a.app])});
+ (APPS||[]).forEach(function(a){if(a.app==='hesaty'||a.app==='philosophy')return;p.push([a.app,ALAB[a.app]||a.label||a.app])});
  PRODS=p;
  var ok=false;for(var i=0;i<PRODS.length;i++)if(PRODS[i][0]===PROD)ok=true;
  if(!ok)PROD='all';
@@ -841,7 +856,13 @@ async function syncEnt(manual){
   var c=D.filter(function(x){return spNorm(x.dev)===code})[0];
   if(!c){c={id:'e'+code,name:d.name||'',phone:d.phone||'',dev:code,start:spISO(d.first_at)||today(),type:'perm',end:'',amount:0,p:'ent',ents:{}};D.push(c);n++}
   var ents={};
-  (d.ents||[]).forEach(function(e){ents[e.app]={plan:e.plan,expms:Number(e.expiresAt)||0,status:e.status||'active'}});
+  (d.ents||[]).forEach(function(e){
+   /* فلسفة = صوفيا: نفس التطبيق، فبيندموا في تاب واحد (البيانات على السيرفر ما بتتلمسش) */
+   var ap=(e.app==='philosophy')?'sophia':e.app;
+   var row={plan:e.plan,expms:Number(e.expiresAt)||0,status:e.status||'active',src:e.app};
+   var prev=ents[ap];
+   if(!prev||Number(row.expms)>Number(prev.expms))ents[ap]=row;
+  });
   if(JSON.stringify(ents)!==JSON.stringify(c.ents||{})){c.ents=ents;u++}
   if(d.name&&!c.name)c.name=d.name;
   if(d.phone&&!c.phone)c.phone=d.phone;
@@ -857,8 +878,9 @@ async function entSet(c,app,plan,expms){
 async function entExtend(id,app,kind){
  var c=byId(id);if(!c||rowBusy[id])return;
  var e=entOf(c,app)||{},cur=Number(e.expms)||0,from=cur>Date.now()?cur:Date.now();
+ var real=e.src||app;
  rowBusy[id]=1;
- var r=await entSet(c,app,kind,spNext(from,kind));
+ var r=await entSet(c,real,kind,spNext(from,kind));
  delete rowBusy[id];
  if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أمدد');return}
  toast('اتمدد ✓');syncEnt(false);
@@ -867,7 +889,8 @@ async function entStop(id,app){
  var c=byId(id);if(!c||rowBusy[id])return;
  if(!confirm('توقف اشتراك «'+(c.name||'العميل')+'» في '+(ALAB[app]||app)+'؟'))return;
  rowBusy[id]=1;
- var r=await entSet(c,app,'stop',Date.now()-1000);
+ var real=(entOf(c,app)||{}).src||app;
+ var r=await entSet(c,real,'stop',Date.now()-1000);
  delete rowBusy[id];
  if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أوقف');return}
  toast('اتوقف ✓');syncEnt(false);
@@ -876,7 +899,8 @@ async function entDel(id,app){
  var c=byId(id);if(!c||rowBusy[id])return;
  if(!confirm('حذف «'+(c.name||'العميل')+'» من '+(ALAB[app]||app)+'؟\nهيتمسح تفعيله، والبرنامج هيقفل عند أول فتح.'))return;
  rowBusy[id]=1;
- var r=await spApi('/api/ent/del',{code:spNorm(c.dev),app:app});
+ var real=(entOf(c,app)||{}).src||app;
+ var r=await spApi('/api/ent/del',{code:spNorm(c.dev),app:real});
  delete rowBusy[id];
  if(!r.ok){toast((r.d&&r.d.error)||'مش قادر أحذف');return}
  if(c.ents)delete c.ents[app];
@@ -895,8 +919,38 @@ function entRow(c,ph,app){
   +(ph?'<a class="wa2" target="_blank" href="https://wa.me/'+ph+'?text='+encodeURIComponent(t)+'">💬 رسالة</a>':'')
   +'<button class="dl" onclick="entDel(\''+c.id+'\',\''+app+'\')">🗑️ حذف</button></div>';
 }
+function isTrExp(e){return !!(e&&e.plan==='trial'&&Number(e.expms)&&Number(e.expms)<Date.now())}
+function isDeadTrial(c){
+ if(c&&c.ents&&Object.keys(c.ents).length){
+  var ks=Object.keys(c.ents);
+  for(var i=0;i<ks.length;i++){if(!isTrExp(c.ents[ks[i]]))return false}
+  return true;
+ }
+ return !!(c&&c.type==='trial'&&c.end&&c.end<today());
+}
+function hideTrial(c){return isApp(PROD)?isTrExp(entOf(c,PROD)):isDeadTrial(c)}
+async function trialDel(id){
+ var c=byId(id);if(!c)return;
+ var code=spNorm(c.dev)||String(c.dev||'');
+ var nm=c.name||'بدون اسم';
+ if(!confirm('حذف نهائي للتجريبي:\n'+nm+'\nكود الجهاز: '+code+'\n\nهيتمسح تفعيله من السيرفر، والبرنامج هيقفل عند أول فتح، ومش هيرجع تاني.\n\nنكمل؟'))return;
+ rowBusy[id]=1;
+ if(c.ents&&Object.keys(c.ents).length){
+  var ks=Object.keys(c.ents);
+  for(var i=0;i<ks.length;i++){var ra=(c.ents[ks[i]]&&c.ents[ks[i]].src)||ks[i];try{await spApi('/api/ent/del',{code:code,app:ra})}catch(e){}}
+ }
+ if(pc(c)==='wallet'&&c.act){try{await adm('suspend',code);await adm('delete',code)}catch(e){}}
+ if(pc(c)==='sophia'&&c.act){try{await spApi('/api/act/del',{code:code})}catch(e){}}
+ delete rowBusy[id];
+ D=D.filter(function(x){return x.id!==id});
+ persist();try{quietBackup()}catch(e){}
+ render();toast('اتحذف نهائي ✓');
+}
 function rowActions(c,ph){
- if(PROD==='all')return '';
+ if(PROD==='all'){
+  if(isDeadTrial(c))return '<div class="acts2"><span class="dt">تجريبي منتهي</span><button class="dl" onclick="trialDel(\''+c.id+'\')">🗑️ حذف نهائي</button></div>';
+  return '';
+ }
  if(isApp(PROD))return entOf(c,PROD)?entRow(c,ph,PROD):'';
  if(PROD==='wallet'){
   if(c.act&&pc(c)==='wallet')return actRow(c,ph);
@@ -926,7 +980,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')==0)navigator.
 /* v3.5: مزامنة أولى بعد ما كل المتغيرات اتهيّأت (قبل كده كان spReady() بيفشل في أول تحميل) */
 setTimeout(function(){try{if(spReady()){entSyncApps();syncSophia(false);syncEnt(false)}}catch(e){}},60);
 </script>
-<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.5</div>
+<div style="text-align:center;color:#98a1b2;font-size:12px;padding:16px 0 28px">سجل العملاء · v3.6</div>
 
 <script id="v4block">
 /* v3.2 — «عندي كود قديم» + طلبات الاسترجاع + دمج العملاء (v3.3: تبويبات المنتجات فوق)
